@@ -18,8 +18,8 @@ commit = "e5fda831df8bcdfb8f518cdf58fb2223ad042fce"
 name = "Av"
 git = "https://github.com/neko233-com/wang-av"
 selector = "tag"
-tag = "v0.7.0"
-commit = "3b469b2cbe811442bd36b12976ec3390502b2dfa"
+tag = "v0.8.0"
+commit = "b7d257da5779e44ad2a18d6fe28a016d4bc820ac"
 
 [[packages]]
 name = "WangJson"
