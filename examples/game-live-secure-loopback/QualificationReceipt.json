@@ -1,0 +1,135 @@
+{
+  "binary_bytes": 7352016,
+  "binary_sha256": "3304efd643d4a320e774147ea65f3925f9ceba6f4cea5362087f82bfb9aba7ee",
+  "ffmpeg_sha256": "591260c945d0eef150e3bf82b0ef988bd36a9cecc18ff05d6679617159f0a95e",
+  "installed_generations": [
+    {
+      "commit": "ada2af4fe82e355cac23db58a89ced0b7ea60417",
+      "generation": "06162558bece38d44d0a8b710a6bdb08fcdc9beb9478278f190e27f9d9ab8e98",
+      "tree": "59bbf8073eb3cb09be2b13603afd377e8d7f4f86"
+    },
+    {
+      "commit": "29d35989d37a739c61eef687874e1cda41762fd8",
+      "generation": "4d79d0d64500be199a54e72ae3fb6a71ab106a078cab06695f2dc032ab09a47a",
+      "tree": "d170c61ba410aaaae267bae5e4a03eb1aca89f74"
+    },
+    {
+      "commit": "da79c4bdcea3ed22999e594fc2a26e563e0700cd",
+      "generation": "75627dd24a2062853c5214ad49ce10dacc964ce17bcfe403072151a2587ede04",
+      "tree": "5a6c66a37e2d2e84f3cf9b921a5fd27fcf1dae11"
+    },
+    {
+      "commit": "3304eee04403eb9577058db357fd941a74145d91",
+      "generation": "b75a90665e664b9db5a878379774f03d88a5486f8fe78732c86cb9590ae5c992",
+      "tree": "1d5b86e9d067f10f13cb1ac54fac4b30b949cfd4"
+    },
+    {
+      "commit": "773cb30ac82968053c8108b3193bffce6f522b84",
+      "generation": "be6779fd758a5cae20b10ac1bf16be76f93ef8eefc5ef94dae52e2e3c49a4729",
+      "tree": "72bd2e48c1b635ea05495c81d2d1c179a5a4d806"
+    },
+    {
+      "commit": "355ef18753aa647e4a623146bc1db74b7fb8802c",
+      "generation": "c916ae20e999c2b24976a78a834281eb2fd34700e5bb053208c477f5354e3c9d",
+      "tree": "aecbab9affdde004b2266aa032bfc6ebe71f79ad"
+    },
+    {
+      "commit": "3b469b2cbe811442bd36b12976ec3390502b2dfa",
+      "generation": "ecd12d9b1ed3eae904738fed45b839ce805a936f500eb64b4d46bfedc6b6d5dd",
+      "tree": "7aa2a96a803989849e1739351b5056849eb8578a"
+    },
+    {
+      "commit": "e5fda831df8bcdfb8f518cdf58fb2223ad042fce",
+      "generation": "f277c377680d3021395dd87cd313d0e9556ebfdc5920091d9980950a08d2012e",
+      "tree": "1a909979837d2c9de88f30d655c4e4b7edc52693"
+    }
+  ],
+  "localhost": {
+    "cases": [
+      {
+        "closeNotify": true,
+        "endAckBytes": 508,
+        "frames": [
+          {
+            "captureUs": 0,
+            "decodedSha256": "e6ea0ba69e1d8c323fde005b707daea20a3ae401518019436608e79975ed47ac",
+            "packetBytes": 67,
+            "packetSha256": "3b7b6c264b9b42061988db8b5d4d0426b39166b06edf3eb2f5cac081c41bcff9",
+            "ptsUs": 0,
+            "sequence": 1
+          },
+          {
+            "captureUs": 66666,
+            "decodedSha256": "8ae009f3a935422b129905cb73c880a20412153a3f060426e9713b9cfe22c7b2",
+            "packetBytes": 96,
+            "packetSha256": "f89eadb27c9976c1b74c4c4cd3af105db60f26d8a172b74a3f498f2f18b20653",
+            "ptsUs": 66666,
+            "sequence": 2
+          }
+        ],
+        "media": true,
+        "mode": "publish",
+        "peerAckBytes": [
+          378,
+          491
+        ],
+        "ptsMs": [
+          0,
+          66
+        ],
+        "wireBytes": 508
+      },
+      {
+        "cancelBeforeMedia": true,
+        "media": false,
+        "mode": "cancel",
+        "wireBytes": 269
+      }
+    ],
+    "externalRuntime": false,
+    "scope": "synthetic own game frame queue to independently verified localhost RTMPS only; explicit drop gap/cancel, developer FFmpeg oracle"
+  },
+  "peer_sha256": "93b082857829db082e3dd2d5606c6984b86c8e0efc4dfa65f58c758264d5bf14",
+  "records": [
+    {
+      "exit": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "dcb65635e9fd2edac557b408a0fd821208383ba30d0101da8e92db2dfd59799c",
+      "step": "locked"
+    },
+    {
+      "exit": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "492c500f6eb27d6ee6506aed30f2aeadac7768ff0b39763541117cfdb017aa9b",
+      "step": "strict"
+    },
+    {
+      "exit": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "a6d156c4b4acbffe78737ee227e3d41cf5ed70293fa2347aced4f1bb222de5ef",
+      "step": "build"
+    },
+    {
+      "exit": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "a9beed0ef2c766efe78bf454f65674a8a9ce6a9fb37081c3947d128b4d1a0f7b",
+      "step": "localhost"
+    }
+  ],
+  "scope": "exact independent immutable tag-installed source graph, native synthetic TLS1.3 localhost RTMPS receiver only, no device, audio or external broadcast",
+  "source": {
+    "blackengine-module.toml": "ace1da58116284a0a49788b092116836c8875ce73b698b1ba25a6e4b574ed5d2",
+    "src/Main.wang": "fb41a23e6c1f1904ba5ff09042cc603d20f6f6a833d2548a197c197bfb3e31a1",
+    "wang-toolchain.toml": "393ee1301547e9c5fb952f9daa9531eef91db7ae57c2796e5238b7bf45282af3",
+    "wang.lock": "de452a9705781306078df57298cbfeeb9fa8f8451904ffe743815c2de1b3d1b6",
+    "wang.toml": "2e9bc2d6f0c3f4661552981ae13eb9b0dd9f7d2e2a7153688cf3dd31dce4cbe6"
+  },
+  "strict": {
+    "diagnostics": [],
+    "format": "wang-check/1",
+    "functions": 895,
+    "modules": 39,
+    "ok": true,
+    "ownership": "strict"
+  }
+}

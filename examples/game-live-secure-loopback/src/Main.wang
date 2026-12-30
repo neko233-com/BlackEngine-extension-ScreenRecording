@@ -1,0 +1,40 @@
+import Secure;
+import Av;
+import GameRecording;
+import LiveAdapter;
+fn Clock()->int64{const r=Sys.OsMonotonicMs();Assert(Json.AsBool(Json.Get(r,"ok")));return Json.AsI64(Json.Get(r,"value"));}
+fn EndpointOk(endpoint:string)->bool{
+ if(!endpoint.StartsWith("127.0.0.1:")||endpoint.Len()<11||endpoint.Len()>15){return false;}const raw=endpoint.AsBytes();var port=0;for i in 10..raw.Len(){const b=raw[i];if(b<48||b>57){return false;}port=port*10+b-48;}return port>0&&port<=65535;
+}
+fn Frame(record:GameRecording.Recorder,sequence:int64,pts:int64,duration:int64,seed:int32)->GameRecording.Packet{
+ const data=Bytes.New(1024);for y in 0..16{for x in 0..16{const a=(y*16+x)*4;data[a]=(x*13+seed*7)%256;data[a+1]=(y*15+seed*17)%256;data[a+2]=((x+y)*11+seed*3)%256;data[a+3]=255;}}
+ Assert(record.SubmitVideo(3,4,sequence,pts,pts,duration,16,16,64,data).Ok);return record.Screenshot(3,0,0,16,16);
+}
+fn main(){
+ const args=Os.Args();AssertEq(args.Len(),3);const endpoint=args.Get(0);const mode=args.Get(1);const ca=Crypto.HexDecodeBytes(args.Get(2));Assert(EndpointOk(endpoint)&&(mode=="publish"||mode=="cancel")&&ca.Len()>0&&ca.Len()<=8192);
+ // Explicit synthetic CA only; never a user trust store or external endpoint.
+ const p=Secure.CreateRtmpsPublisher(endpoint,"localhost","test","sample",5000);Assert(p.Ready());const random=Bytes.New(1528);for i in 0..1528{random[i]=(i*19+5)%256;}
+ Assert(p.Start(1,Clock(),ca,321,987,random));for i in 0..6000{if(p.Published()){break;}if(p.Step(Clock())<0){break;}Time.SleepMs(1);}Assert(p.Published()&&p.Epoch()==1&&p.SetDeadline(Clock(),4000));
+ const record=GameRecording.Create(4,1024,1,4,false,4100);Assert(record.Ready&&record.Arm(3,4,1000000,GameRecording.CleanFeed,"GameLive"));
+ const live=LiveAdapter.Create(record,new LiveAdapter.LiveConfig{SelectedLive:true,SelectedVideoOnly:true,SessionGeneration:3,SourceGeneration:4,EpochCaptureUs:1000000,FeedKind:GameRecording.CleanFeed,SourceId:"GameLive",QueueEpoch:19,Width:16,Height:16,QIndex:48,MatteRgb:0,MaxPixels:256,QueueSlots:1,QueueBytes:4091,MaxPacketBytes:4091});Assert(live.Ready);
+ if(mode=="cancel"){Assert(live.Close()&&p.Cancel()&&p.PollHandle()<0);Io.Println("game-live-cancel-ok");return;}
+ const sequenceBefore=p.SentWireBytes();Assert(p.QueueVp8Sequence(1,false,6,6,6));
+ for i in 0..5000{if(p.SentWireBytes()>sequenceBefore&&p.PeerAcknowledgedBytes()==p.SentWireBytes()){break;}Assert(p.Step(Clock())>=0);Time.SleepMs(1);}
+ Assert(p.SentWireBytes()>sequenceBefore&&p.PeerAcknowledgedBytes()==p.SentWireBytes());
+ const one=live.Offer(record,Frame(record,1,0,33333,1));Assert(one.Code==LiveAdapter.Accepted&&one.QueueSequence==1&&one.Discontinuity);
+ for i in 0..2{
+  if(i==1){const accepted=live.Offer(record,Frame(record,3,66666,33334,3));Assert(accepted.Code==LiveAdapter.Accepted&&accepted.QueueSequence==2&&accepted.Discontinuity&&live.Dropped()==1);}
+  const lease=live.Lease(record);Assert(lease.Ok&&lease.Sequence==(i as int64)+1&&lease.Epoch==19&&lease.Keyframe&&lease.Discontinuity);
+  if(i==0){const dropped=live.Offer(record,Frame(record,2,33333,33333,2));Assert(dropped.Code==LiveAdapter.DroppedPressure&&dropped.QueueSequence==0&&live.Count()==1);}
+  const decoded=Av.DecodeVp8KeyframeIntraYuv420(lease.Data,256,4091);Assert(decoded.Ok&&decoded.I420.Len()==384);
+  Assert(live.ValidateLease(record,lease.Epoch,lease.Sequence));const before=p.SentWireBytes();Assert(p.QueueVp8Keyframe(lease.Data,16,16,lease.Pts/1000));
+  for j in 0..5000{if(p.SentWireBytes()>before&&p.PeerAcknowledgedBytes()==p.SentWireBytes()){break;}Assert(live.ValidateLease(record,lease.Epoch,lease.Sequence)&&p.Step(Clock())>=0);Time.SleepMs(1);}
+  Assert(p.SentWireBytes()>before&&p.PeerAcknowledgedBytes()==p.SentWireBytes()&&live.Ack(record,lease.Sequence));
+  Io.Println("frame|"+ToString(lease.Sequence)+"|"+ToString(lease.CaptureUs)+"|"+ToString(lease.Pts)+"|"+Crypto.Sha256Hex(Crypto.HexEncode(lease.Data))+"|"+Crypto.Sha256Hex(Crypto.HexEncode(decoded.I420)));
+ }
+ Assert(live.Count()==0&&live.Dropped()==1&&live.Close());const endBefore=p.SentWireBytes();Assert(p.QueueVp8End(100));
+ for i in 0..5000{if(p.VideoEnded()&&p.SentWireBytes()>endBefore&&p.PeerAcknowledgedBytes()==p.SentWireBytes()){break;}Assert(p.Step(Clock())>=0);Time.SleepMs(1);}
+ Assert(p.VideoEnded()&&p.SentWireBytes()>endBefore&&p.PeerAcknowledgedBytes()==p.SentWireBytes()&&p.BeginClose(Clock()));
+ for i in 0..5000{if(p.Done()){break;}Assert(p.Step(Clock())>=0);Time.SleepMs(1);}
+ Assert(p.Done()&&p.PollHandle()<0);Io.Println("game-live-rtmps-ok");
+}
