@@ -43,7 +43,13 @@ stock Wang, no external SDK, codec or network transport.
 
 Separate [data-only screenshot export](export/README.md) package own0.2.0 has current actual strided RGBA crop, PNG encode and atomic-new local file output; no nominal dependency on this root. Current shared immutable external source proof actual, see below.
 
-Future actual integration: capture owned/fenced RenderGraph resource before
+Current scoped [Distribution0.1.0](https://github.com/neko233-com/BlackEngine-extension-ScreenRecording/releases/tag/distribution-v0.1.0) composes a real own-game
+pre/post-roll mark with explicit `LocalHighlight` (new-only AVI then new-only
+JSON, partial receipt, no multi-file atomicity) or `CallerLive` (detached raw
+clip lease only, no network/codec claim). Mac4×3 and independent installed
+HUD1×3 [actual receipt](https://github.com/neko233-com/BlackEngine/actions/runs/52828496036), no OS capture or automatic sharing.
+
+Remaining actual integration: capture owned/fenced RenderGraph resource before
 slot reuse; encode/mux via separately qualified media interfaces; explicit
 local file output, captions/overlay composition and opt-in broadcast sink
 with limits. A desktop recorder is a separate wang-screen-recorder

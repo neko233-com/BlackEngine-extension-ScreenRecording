@@ -13,6 +13,8 @@
 - [x] Current0.2.0 external installed proof and immutable root/export source releases, separate from runtime/device claims.
 
 ## Phase 2: actual engine integration
+- [x] Scoped capture-adapter0.1.0, Video0.1.0/0.1.1, ClipExport0.1.0 and Highlight0.1.0 source proof; synthetic source/clock/lease, CFR MJPEG/PCM and new-only file/digest scope.
+- [x] [Distribution0.1.0](https://github.com/neko233-com/BlackEngine-extension-ScreenRecording/releases/tag/distribution-v0.1.0): own-game marked post-roll, raw caller route and explicit AVI→JSON local pair, exact partial collision receipt. Actual Mac4×3 and [independent installed HUD1×3](https://github.com/neko233-com/BlackEngine/actions/runs/52828496036). No encoded live sink or physical GPU/OS qualification.
 - RenderGraph own named clean/HUD/camera resource before physical slot reuse, fenced capture owner, bounded asynchronous transfer and backpressure. Exact clock origin shared with audio.
 - Actual engine mix and explicitly admitted mic route adapters; integer sample offset preservation, silence/discontinuity handling, drift accounting.
 - Local export through qualified encoder/mux and atomic bounded file sink; no pretending a raw packet stream is encoded video.

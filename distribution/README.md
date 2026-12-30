@@ -1,4 +1,4 @@
-# Own-game replay and distribution adapter (development source, actual package scope)
+# Own-game replay and distribution adapter (stable scoped source)
 
 Own version 0.1.0, exact Wang 1.0.11, BlackEngine >=0.5.0. Composes the
 immutable GameRecording0.2, Highlight0.1, ClipExport0.1 and Video0.1 source
@@ -25,7 +25,7 @@ contracts; no duplicate frame ring, encoder, PCM converter or provider.
 
 Use `wang get .` with the exact lock, `wang check . --ownership`, then `wang test . --strict -j1` and WBC/native variants in separate fresh
 caller-owned fixture directories. Package root discovery is required for the
-installed graph. Independent external source qualification remains pending. No OS capture, GPU, hardware encoder,
+installed graph. Independent exact external qualification actual: [source release](https://github.com/neko233-com/BlackEngine-extension-ScreenRecording/releases/tag/distribution-v0.1.0) at c6ec4321/tree11e17171. No OS capture, GPU, hardware encoder,
 external broadcast, real platform/latency or Full qualification.
 
 ## Actual package scope
@@ -46,3 +46,15 @@ real generated nine-row v3 lock SHA256
 separate immutable Highlight acquisition then full-manifest offline get.
 No hardware capture, actual external broadcast, multi-file atomicity or
 complete game runtime/physical target claim.
+
+## Independent exact installed caller
+
+[Linux x64 run 52828496036](https://github.com/neko233-com/BlackEngine/actions/runs/52828496036) exact immutable branch source before
+tag, actual strict812/41, one independent HUD Mark→local pair case each
+Source/WBC/native, ten clean installed generations/real v3 lock SHA256
+`ac3b7f6e587f3e06e8669674be0314965365d6aa4eb9a09123edb8d2ce29579e`,
+artifact SHA256 `5c572d7657c07aec798bbd70b0181f317e28795ebc3e2c727724f48e0e3eba4e`.
+Same AVI1552 B and all three HUD JSON724 B SHA256
+`be7bd1fb652ad62ced3d8e2db607c3050c5a666adc742b1d928ee1c7514cb68d`.
+[distribution-v0.1.0](https://github.com/neko233-com/BlackEngine-extension-ScreenRecording/releases/tag/distribution-v0.1.0) points to that exact already qualified source;
+no separate tag runtime repeat, no physical capture or broadcast.
