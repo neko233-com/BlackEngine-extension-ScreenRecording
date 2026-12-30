@@ -1,0 +1,29 @@
+import GameRecording;
+import Av;
+import "../src/LiveAdapter.wang" as Live;
+fn Recorder()->GameRecording.Recorder{
+ const r=GameRecording.Create(4,1024,1,4,false,4100);Assert(r.Ready&&r.Arm(3,4,1000000,GameRecording.CleanFeed,"GameLive"));return r;
+}
+fn MakePixels(seed:int32)->bytes{
+ const data=Bytes.New(1024);for y in 0..16{for x in 0..16{const a=(y*16+x)*4;data[a]=(x*13+seed*7)%256;data[a+1]=(y*15+seed*17)%256;data[a+2]=((x+y)*11+seed*3)%256;data[a+3]=255;}}return data;
+}
+fn Frame(r:GameRecording.Recorder,seq:int64,pts:int64,duration:int64,seed:int32)->GameRecording.Packet{
+ Assert(r.SubmitVideo(3,4,seq,pts,pts,duration,16,16,64,MakePixels(seed)).Ok);return r.Screenshot(3,0,0,16,16);
+}
+fn Config(selected:bool,videoOnly:bool,epoch:int64,q:int32,cap:int32)->Live.LiveConfig{return new Live.LiveConfig{SelectedLive:selected,SelectedVideoOnly:videoOnly,SessionGeneration:3,SourceGeneration:4,EpochCaptureUs:epoch,FeedKind:GameRecording.CleanFeed,SourceId:"GameLive",QueueEpoch:19,Width:16,Height:16,QIndex:q,MatteRgb:0,MaxPixels:256,QueueSlots:1,QueueBytes:8192,MaxPacketBytes:cap};}
+fn Owner(r:GameRecording.Recorder)->Live.LiveOwner{return Live.Create(r,Config(true,true,1000000,48,8192));}
+@Test fn ActualEncodedPressureLeaseAndDiscontinuity(){
+ const r=Recorder();const live=Owner(r);Assert(live.Ready);const one=live.Offer(r,Frame(r,1,0,33333,1));Assert(one.Code==Live.Accepted&&one.SourceSequence==1&&one.QueueSequence==1&&one.Discontinuity&&live.Count()==1);
+ const lease=live.Lease(r);Assert(lease.Ok&&lease.Epoch==19&&lease.Sequence==1&&lease.Pts==0&&lease.Duration==33333&&lease.Timescale==1000000&&lease.Keyframe&&lease.Discontinuity&&live.ValidateLease(r,19,1));Assert(!live.Lease(r).Ok&&!live.Ack(r,2));
+ const decoded=Av.DecodeVp8KeyframeIntraYuv420(lease.Data,256,8192);Assert(decoded.Ok&&decoded.Width==16&&decoded.Height==16&&decoded.I420.Len()==384);
+ const two=live.Offer(r,Frame(r,2,33333,33333,2));Assert(two.Code==Live.DroppedPressure&&two.SourceSequence==2&&two.QueueSequence==0&&two.DroppedFrames==1&&live.Count()==1&&live.ValidateLease(r,19,1));Assert(live.Ack(r,1)&&!live.ValidateLease(r,19,1));
+ const three=live.Offer(r,Frame(r,3,66666,33334,3));Assert(three.Code==Live.Accepted&&three.QueueSequence==2&&three.Discontinuity&&live.Dropped()==1);
+ const next=live.Lease(r);Assert(next.Ok&&next.Sequence==2&&next.Pts==66666&&next.CaptureUs==66666&&next.Duration==33334&&next.Discontinuity);const image=Av.DecodeVp8KeyframeIntraYuv420(next.Data,256,8192);Assert(image.Ok&&image.I420.Len()==384&&Crypto.HexEncode(image.I420)!=Crypto.HexEncode(decoded.I420));Assert(live.ValidateLease(r,19,2)&&live.Ack(r,2)&&live.Count()==0);Assert(live.Close()&&!live.Lease(r).Ok&&!live.Ack(r,2));
+}
+@Test fn ExplicitScopeTimestampCollapseAndStaleLease(){
+ const r=Recorder();Assert(!Live.Create(r,Config(false,true,1000000,48,8192)).Ready);Assert(!Live.Create(r,Config(true,false,1000000,48,8192)).Ready);Assert(!Live.Create(r,Config(true,true,1000001,48,8192)).Ready);
+ Assert(!Live.Create(r,Config(true,true,1000000,64,8192)).Ready);Assert(!Live.Create(r,Config(true,true,1000000,48,11)).Ready);
+ const owner=Owner(r);Assert(owner.Offer(r,Frame(r,1,0,1,1)).Code==Live.Accepted);const l=owner.Lease(r);Assert(l.Ok&&owner.Ack(r,1));const collapsed=owner.Offer(r,Frame(r,2,999,1,2));Assert(collapsed.Code==Live.Refused&&collapsed.Error=="RtmpTimestampCollapseOrRange"&&owner.Dropped()==0&&owner.Count()==0);
+ const good=owner.Offer(r,Frame(r,3,1000,1000,3));Assert(good.Code==Live.Accepted&&good.QueueSequence==2&&good.Discontinuity);const next=owner.Lease(r);Assert(next.Ok&&owner.ValidateLease(r,19,2)&&!owner.ValidateLease(r,20,2));Assert(r.SubmitAudio(GameRecording.GameAudio,3,4,1,0,0,1,1,Bytes.New(4)).Ok);const clip=r.Snapshot(3,0,0,3,2048,"audio");Assert(clip.Ok&&clip.Count==2);const audio=clip.ReadAt(1);Assert(audio.Ok&&audio.Track==GameRecording.GameAudio);const audioRefusal=owner.Offer(r,audio);Assert(audioRefusal.Code==Live.Refused&&audioRefusal.Error=="ExplicitVideoOnly"&&owner.Count()==1);
+ Assert(r.Stop(3)&&r.Arm(5,4,1000001,GameRecording.CleanFeed,"GameLive"));Assert(!owner.ValidateLease(r,19,2)&&!owner.Ack(r,2)&&!owner.IsActive()&&owner.Count()==0&&!owner.Lease(r).Ok);
+}

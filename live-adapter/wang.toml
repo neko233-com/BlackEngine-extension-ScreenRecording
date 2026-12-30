@@ -1,0 +1,9 @@
+[package]
+name = "blackengine-screen-recording-live-adapter"
+version = "0.1.0"
+entry = "src/LiveAdapter.wang"
+
+[dependencies]
+GameRecording = { git = "https://github.com/neko233-com/BlackEngine-extension-ScreenRecording", tag = "v0.2.0" }
+Av = { git = "https://github.com/neko233-com/wang-av", tag = "v0.7.0" }
+Streaming = { git_package = { origin = "https://github.com/neko233-com/wang-av", tag = "streaming-v0.3.0", subdir = "streaming" } }
