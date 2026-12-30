@@ -1,0 +1,44 @@
+{
+  "artifact": 18277296514,
+  "initial_failed_run": 52838358169,
+  "initial_failure_zip": "d51719a073b4e08a010a78f4a60ff937b7bea7cc8e502fd857f8bbfb6952e603",
+  "lock_sha256": "75fda6c4b9fbc1bd54682c9f7e35b8f0d6cda0a8e890802e1ef65ce0feef1cee",
+  "outputs": [
+    {
+      "avi": 1552,
+      "avi_sha256": "cb2547ee46726874109b66a7a84607d620eea00b553753e206c9ee2a119695a5",
+      "manifest": 722,
+      "manifest_sha256": "c7e863c92cbd02f85df1455aa57167bb1c585d18ea18866d7dcec58a0c80a3a0",
+      "mode": "source"
+    },
+    {
+      "avi": 1552,
+      "avi_sha256": "cb2547ee46726874109b66a7a84607d620eea00b553753e206c9ee2a119695a5",
+      "manifest": 722,
+      "manifest_sha256": "c7e863c92cbd02f85df1455aa57167bb1c585d18ea18866d7dcec58a0c80a3a0",
+      "mode": "wbc"
+    },
+    {
+      "avi": 1552,
+      "avi_sha256": "cb2547ee46726874109b66a7a84607d620eea00b553753e206c9ee2a119695a5",
+      "manifest": 722,
+      "manifest_sha256": "c7e863c92cbd02f85df1455aa57167bb1c585d18ea18866d7dcec58a0c80a3a0",
+      "mode": "native"
+    }
+  ],
+  "raw_steps": 16,
+  "run": 52839015830,
+  "scope": "actual stable exact 13 named graph synthetic capture lease to local highlight, one case each Source/WBC/native; no device or GPU",
+  "source_sha256": "360e2481af715465e404b1bbbf99ec6b7ca3ff94496927c723c144884a2149f6",
+  "strict": {
+    "diagnostics": [],
+    "format": "wang-check/1",
+    "functions": 883,
+    "modules": 44,
+    "ok": true,
+    "ownership": "strict"
+  },
+  "summary_sha256": "5c647c380aa3cf7f4bcf88017dea1c82cf37f759a15993725e2cefd2c2c2c22a",
+  "zip_bytes": 24100,
+  "zip_sha256": "c9dc956e638e2094a3756905511e8b56fc410effa95d6cea957b0bfd60b737f8"
+}

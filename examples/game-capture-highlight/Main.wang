@@ -1,0 +1,26 @@
+import Capture;
+import Graph;
+import Adapter;
+import GameRecording;
+import Distribution;
+import Highlight;
+import Segment;
+import Video;
+import FileSystem;
+fn Plan()->Graph.Plan{const g=Graph.New();Assert(g.Target("scene","rgba8",2,2));Assert(g.Pass("draw",false));Assert(g.Write("draw","scene"));Assert(Capture.AddCaptureCopy(g,"capture","scene"));return Graph.Compile(g,1024);}
+fn Pixels()->bytes{const p=Bytes.New(128);const a=Crypto.HexDecodeBytes("010203ff112233ff");const b=Crypto.HexDecodeBytes("778899ff99aa11ff");for i in 0..8{p[i]=a[i];p[64+i]=b[i];}for i in 8..64{p[i]=171;p[64+i]=205;}return p;}
+@Test fn ExactCaptureHighlightComposition(){
+ const plan=Plan();const tap=Capture.Resolve(plan,17,7,Capture.HudFeed,"capture","scene",64,128);Assert(tap.Ok&&tap.Stride==64);const session=Capture.Open(plan,tap,9,8000000,20,1,2,256);AssertEq(session.State(),1);
+ const record=GameRecording.Create(3,128,1,4,false,388);Assert(record.Ready&&record.Arm(9,7,8000000,GameRecording.HudFeed,"OwnGame/Capture"));const m=Distribution.Create(Distribution.LocalHighlight,9,7,8000000,GameRecording.HudFeed,"OwnGame/Capture");Assert(m.Ready);
+ const a=session.Reserve(tap,9,8000010);Assert(a.Ok&&a.PtsUs==0&&a.DurationUs==50000);const p=Pixels();Assert(!Adapter.Submit(session,a,record,17,"OwnGame/Capture",8000000,p).Ok);Assert(session.Submitted(a,10)&&session.Terminal(a,10,true,128));const first=session.Acquire(17,9);Assert(first.Ok&&session.ValidateLease(first));
+ Assert(!Adapter.Submit(session,first,record,17,"OwnGame/Capture",8000001,p).Ok);AssertEq(record.Retained(GameRecording.Video),0);const copied=Adapter.Submit(session,first,record,17,"OwnGame/Capture",8000000,p);Assert(copied.Ok&&copied.Sequence==1&&session.ValidateLease(first));p[0]=255;p[64]=255;Assert(session.Release(first)&&!session.ValidateLease(first));Assert(!Adapter.Submit(session,first,record,17,"OwnGame/Capture",8000000,p).Ok);
+ const shot=record.Screenshot(9,0,0,1,2);Assert(shot.Ok&&shot.CaptureUs==10&&shot.PtsUs==0&&shot.DurationUs==50000&&Crypto.HexEncode(shot.Data)=="010203ff778899ff");Assert(m.Mark(record,50000,50000,50000,3,384,"CaptureHighlight"));Assert(!m.Take(record,100000).Ok&&m.Error()=="PostRollIncomplete");
+ const b=session.Reserve(tap,9,8050010);Assert(b.Ok&&b.PtsUs==50000&&b.DurationUs==50000&&session.Submitted(b,20)&&session.Terminal(b,20,true,128));const second=session.Acquire(17,9);const q=Pixels();Assert(second.Ok&&Adapter.Submit(session,second,record,17,"OwnGame/Capture",8000000,q).Ok&&session.ValidateLease(second));q[0]=255;q[64]=255;Assert(session.Release(second)&&!session.ValidateLease(second));Assert(session.Stop(17,9)&&session.Close(17,9));
+ const clip=m.Take(record,100000);Assert(clip.Ok&&clip.Count==2&&clip.FeedKind==GameRecording.HudFeed&&clip.ByteCount==256);const pkt=clip.ReadAt(0);Assert(pkt.Ok&&pkt.Stride==64&&pkt.Data[0]==1&&pkt.Data[64]==119&&pkt.Data[8]==171&&pkt.Data[72]==205);
+ const c=new Segment.SegmentConfig{FirstSequence:1,FrameCount:2,Width:2,Height:2,Stride:64,CropX:0,CropY:0,CropWidth:1,CropHeight:2,FpsNumerator:20,FpsDenominator:1,Quality:90,MatteRgb:0,MaxRawBytes:1024,MaxJpegBytes:4096,MaxOutputBytes:8192,MaxMcusPerFrame:1,AudioMode:Video.VideoOnly,AudioChannels:0,AllowFractionalTailTrim:false};
+ const recipe=new Highlight.Recipe{SessionGeneration:9,SourceGeneration:7,SourceId:"OwnGame/Capture",EpochCaptureUs:8000000,FeedKind:GameRecording.HudFeed,Orientation:Highlight.Portrait,Title:"Capture replay",Subtitle:"",MediaLeaf:"external.avi"};
+ const receipt=m.PublishLocal(clip,c,recipe,"external.json");Assert(receipt.Ok&&receipt.MediaCreated&&receipt.ManifestCreated&&receipt.MediaSha256=="cb2547ee46726874109b66a7a84607d620eea00b553753e206c9ee2a119695a5");AssertEq(clip.Remaining(),2);const original=FileSystem.read_byte_buf("external.json");const parsed=Json.Parse(original.AsString());AssertEq(Json.AsString(Json.Get(parsed,"feed")),"hud");AssertEq(Json.AsString(Json.Get(parsed,"mediaState")),"published-new-only");Assert(!m.PublishLocal(clip,c,recipe,"external.json").Ok);
+ const again=Distribution.Create(Distribution.LocalHighlight,9,7,8000000,GameRecording.HudFeed,"OwnGame/Capture");Assert(again.Mark(record,50000,50000,50000,3,384,"CaptureHighlight"));const same=again.Take(record,100000);Assert(same.Ok);const refused=again.PublishLocal(same,c,recipe,"external.json");Assert(!refused.Ok&&!refused.MediaCreated&&!refused.ManifestCreated);AssertEq(Crypto.HexEncode(FileSystem.read_byte_buf("external.json")),Crypto.HexEncode(original));AssertEq(Highlight.DigestAtomicMedia(FileSystem.read_byte_buf("external.avi")),receipt.MediaSha256);
+ const stale=Distribution.Create(Distribution.LocalHighlight,9,7,8000000,GameRecording.HudFeed,"OwnGame/Capture");Assert(stale.Mark(record,50000,50000,50000,3,384,"Stale"));Assert(record.Stop(9)&&record.Arm(11,8,9000000,GameRecording.HudFeed,"OwnGame/Capture"));Assert(!stale.Take(record,100000).Ok&&stale.Error()=="StaleSource");Assert(!Adapter.Submit(session,second,record,17,"OwnGame/Capture",8000000,q).Ok&&record.Retained(GameRecording.Video)==0);Assert(record.Stop(11));
+}
+fn main(){Io.Println("game-capture-highlight-installed-ok");}
