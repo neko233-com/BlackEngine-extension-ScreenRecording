@@ -1,0 +1,35 @@
+import GameRecording;
+import Timeline;
+import Mux;
+import Av;
+import Audio;
+import FileSystem;
+fn Video(r:GameRecording.Recorder,sequence:int64,pts:int64,seed:int32)->GameRecording.Packet{
+ const data=Bytes.New(1024);for y in 0..16{for x in 0..16{const at=(y*16+x)*4;data[at]=(x*13+seed*7)%256;data[at+1]=(y*15+seed*17)%256;data[at+2]=((x+y)*11+seed*3)%256;data[at+3]=255;}}
+ Assert(r.SubmitVideo(3,4,sequence,pts,pts,20000,16,16,64,data).Ok);return r.Screenshot(3,0,0,16,16);
+}
+fn Sound(r:GameRecording.Recorder,sequence:int64,frame:int64)->GameRecording.Packet{
+ const pts=frame*1000/48;Assert(r.SubmitAudio(GameRecording.GameAudio,3,4,sequence,pts,frame,960,1,Bytes.New(3840)).Ok);const c=r.Snapshot(3,pts,pts,2,4864,"synthetic-audio-witness");Assert(c.Ok&&c.Count==2);return c.ReadAt(1);
+}
+@Test fn ExactGameTimelineFiniteWebm(){
+ const record=GameRecording.Create(2,1024,2,3840,false,9728);Assert(record.Ready&&record.Arm(3,4,1000000,GameRecording.CleanFeed,"GameWebm"));
+ const owner=Timeline.Create(record,new Timeline.Config{SelectedPreencodedOpus:true,SessionGeneration:3,SourceGeneration:4,SourceId:"GameWebm",FeedKind:GameRecording.CleanFeed,EpochCaptureUs:1000000,QueueEpoch:19,Width:16,Height:16,QIndex:48,MatteRgb:0,MaxPixels:256,AudioChannels:1,QueueSlots:4,QueueBytes:8192,MaxPacketBytes:4091});Assert(owner.Ready);
+ const opus=Crypto.HexDecodeBytes("f8fffe");Assert(Audio.OpusPacketDuration48k(opus)==960);
+ Assert(owner.OfferVideo(record,Video(record,1,0,1)).QueueSequence==1);const a=Sound(record,1,0);Assert(a.Ok&&a.Track==GameRecording.GameAudio&&owner.OfferOpus(record,a,opus).QueueSequence==2);
+ Assert(owner.OfferVideo(record,Video(record,2,20000,3)).QueueSequence==3);const b=Sound(record,2,960);Assert(b.Ok&&b.Track==GameRecording.GameAudio&&owner.OfferOpus(record,b,opus).QueueSequence==4&&!owner.Finish(record,false));
+ const videos:[bytes]=[];const durations:[int64]=[];const sounds:[bytes]=[];var used=0;
+ for i in 0..4{
+  const lease=owner.Lease(record);Assert(lease.Ok&&lease.Sequence==(i as int64)+1&&owner.ValidateLease(record,19,lease.Sequence));Assert(lease.Data.Len()<=8192-used);used+=lease.Data.Len();
+  if(i%2==0){Assert(lease.Kind==1&&lease.Timescale==1000000&&lease.Pts==(i as int64)/2*20000&&lease.Duration==20000&&lease.Keyframe&&lease.Dts==lease.Pts);const decoded=Av.DecodeVp8KeyframeIntraYuv420(lease.Data,256,4091);Assert(decoded.Ok&&decoded.I420.Len()==384);if(i==0){AssertEq(Crypto.Sha256Hex(Crypto.HexEncode(lease.Data)),"3b7b6c264b9b42061988db8b5d4d0426b39166b06edf3eb2f5cac081c41bcff9");AssertEq(Crypto.Sha256Hex(Crypto.HexEncode(decoded.I420)),"e6ea0ba69e1d8c323fde005b707daea20a3ae401518019436608e79975ed47ac");}else{AssertEq(Crypto.Sha256Hex(Crypto.HexEncode(lease.Data)),"f89eadb27c9976c1b74c4c4cd3af105db60f26d8a172b74a3f498f2f18b20653");AssertEq(Crypto.Sha256Hex(Crypto.HexEncode(decoded.I420)),"8ae009f3a935422b129905cb73c880a20412153a3f060426e9713b9cfe22c7b2");}videos.Insert(videos.Len(),lease.Data);durations.Insert(durations.Len(),lease.Duration);}
+  else{Assert(lease.Kind==2&&lease.Timescale==48000&&lease.Pts==(i as int64)/2*960&&lease.Duration==960&&!lease.Keyframe&&Crypto.HexEncode(lease.Data)=="f8fffe");sounds.Insert(sounds.Len(),lease.Data);}
+  // The bounded in-memory mux input now owns this accepted detached packet.
+  // Queue ack is not a file durability or network delivery claim.
+  Assert(owner.Ack(record,lease.Sequence));
+ }
+ Assert(videos.Len()==2&&sounds.Len()==2&&durations.Len()==2&&owner.Count()==0&&owner.GapPackets()==0&&owner.Finish(record,false)&&owner.Finished());
+ const head=Crypto.HexDecodeBytes("4f707573486561640101000080bb0000000000");const config=new Mux.Config{Width:16,Height:16,DiscardPaddingFrames:0,MaxPackets:4,MaxPacketBytes:4091,MaxOutputBytes:8192,MaxClusterBytes:4096};
+ const incomplete:[bytes]=[opus];const bad=Mux.MuxVp8Opus(videos,durations,incomplete,head,config);Assert(!bad.Ok&&bad.Data.Len()==0);
+ const webm=Mux.MuxVp8Opus(videos,durations,sounds,head,config);Assert(webm.Ok&&webm.Width==16&&webm.Height==16&&webm.VideoFrames==2&&webm.AudioPackets==2&&webm.Channels==1&&webm.DurationUs==40000&&webm.CodedAudioFrames==1920&&webm.AudibleAudioFrames==1920&&webm.PreSkipFrames==0&&webm.DiscardPaddingFrames==0&&webm.TimestampScaleNs==1000&&webm.ClusterCount==2&&webm.Data.Len()<8192);
+ const wrote=FileSystem.write_byte_buf_new_atomic_result("synthetic.webm",webm.Data);Assert(Json.AsBool(Json.Get(wrote,"ok")));const old=Crypto.Sha256Hex(Crypto.HexEncode(webm.Data));AssertEq(Crypto.Sha256Hex(Crypto.HexEncode(FileSystem.read_byte_buf("synthetic.webm"))),old);const second=FileSystem.write_byte_buf_new_atomic_result("synthetic.webm",Bytes.New(1));Assert(!Json.AsBool(Json.Get(second,"ok")));AssertEq(Crypto.Sha256Hex(Crypto.HexEncode(FileSystem.read_byte_buf("synthetic.webm"))),old);
+}
+fn main(){Io.Println("game-av-webm-exact-installed-ok");}

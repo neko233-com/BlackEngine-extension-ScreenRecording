@@ -1,0 +1,190 @@
+{
+  "ffmpeg_sha256": "591260c945d0eef150e3bf82b0ef988bd36a9cecc18ff05d6679617159f0a95e",
+  "independent": {
+    "audioFrames": 1920,
+    "audioPcmBytes": 3840,
+    "audioPcmSha256": "a8eac8b0d3b1fde368813438dd5ba415a796fd6dd0a2a42fb6a5a2dfb2429576",
+    "bytes": 483,
+    "decoderAudioPtsAndFrames": [
+      [
+        0,
+        960
+      ],
+      [
+        960,
+        960
+      ]
+    ],
+    "decoderVideoPtsUs": [
+      0,
+      20000
+    ],
+    "durationUs": 40000,
+    "packets": [
+      {
+        "durationUs": 20000,
+        "packetBytes": 67,
+        "packetSha256": "3b7b6c264b9b42061988db8b5d4d0426b39166b06edf3eb2f5cac081c41bcff9",
+        "ptsUs": 0,
+        "track": 1
+      },
+      {
+        "durationUs": 20000,
+        "packetBytes": 3,
+        "packetSha256": "e472bbfc3250acf87bfacdc4b112e39e9c7d863b6e8806baca718f57d17a5bb6",
+        "ptsUs": 0,
+        "track": 2
+      },
+      {
+        "durationUs": 20000,
+        "packetBytes": 96,
+        "packetSha256": "f89eadb27c9976c1b74c4c4cd3af105db60f26d8a172b74a3f498f2f18b20653",
+        "ptsUs": 20000,
+        "track": 1
+      },
+      {
+        "durationUs": 20000,
+        "packetBytes": 3,
+        "packetSha256": "e472bbfc3250acf87bfacdc4b112e39e9c7d863b6e8806baca718f57d17a5bb6",
+        "ptsUs": 20000,
+        "track": 2
+      }
+    ],
+    "referenceOggSha256": "ae69fe3af8683b1e3a580d8c5f97c85d30f7e7f1f9df5da4f93b7d80d3526789",
+    "scope": "independent finite EBML and developer FFmpeg actual decoder, same supplied preencoded Opus reference Ogg, no PCM encoding/authentication/physical claim",
+    "sha256": "c3dc2fbe80bf2950f2e494c5c2717bb5e6ad4ebba1b45930b624a955749fe6b0",
+    "timestampScaleNs": 1000,
+    "videoI420Bytes": 768,
+    "videoI420Sha256": "ccfc3cde9a972994984bba4c74d7a5b71f768d4ec23ac7d076c8ba62d6ac26a0"
+  },
+  "installed_generations": [
+    {
+      "commit": "c4b03896364027bc87d5727d4bac5918bfe95202",
+      "generation": "06e65e458cdc84e93bc56a57f20ffbba365a3be515641e278f7abaa2e4cd30b7",
+      "tree": "d20c76feea02c07b01ef5da3056d338ecf982b99"
+    },
+    {
+      "commit": "29d35989d37a739c61eef687874e1cda41762fd8",
+      "generation": "4d79d0d64500be199a54e72ae3fb6a71ab106a078cab06695f2dc032ab09a47a",
+      "tree": "d170c61ba410aaaae267bae5e4a03eb1aca89f74"
+    },
+    {
+      "commit": "da79c4bdcea3ed22999e594fc2a26e563e0700cd",
+      "generation": "75627dd24a2062853c5214ad49ce10dacc964ce17bcfe403072151a2587ede04",
+      "tree": "5a6c66a37e2d2e84f3cf9b921a5fd27fcf1dae11"
+    },
+    {
+      "commit": "52b9e81a265b9e1597a9c5b9790c8616f148c6c3",
+      "generation": "7851661ab539365238ec2346633780fad3ff32f4cfa5860e089108eaef9b8871",
+      "tree": "879fcebf57fd3d6e296e87140085e0be9df7e1a1"
+    },
+    {
+      "commit": "b7d257da5779e44ad2a18d6fe28a016d4bc820ac",
+      "generation": "af170ad128f971412ae2a85ac4ef85fa91b3a1b3439bd9a1047e601e6671b65a",
+      "tree": "8f255dd1a0fdc1e183e3d551cf35bedf96b9b13e"
+    },
+    {
+      "commit": "773cb30ac82968053c8108b3193bffce6f522b84",
+      "generation": "be6779fd758a5cae20b10ac1bf16be76f93ef8eefc5ef94dae52e2e3c49a4729",
+      "tree": "72bd2e48c1b635ea05495c81d2d1c179a5a4d806"
+    },
+    {
+      "commit": "355ef18753aa647e4a623146bc1db74b7fb8802c",
+      "generation": "c916ae20e999c2b24976a78a834281eb2fd34700e5bb053208c477f5354e3c9d",
+      "tree": "aecbab9affdde004b2266aa032bfc6ebe71f79ad"
+    },
+    {
+      "commit": "30e2660dc8e582cb01792e8022b001db96539609",
+      "generation": "ccdc43c44f6f395357c75f22fb632ba529e1f812a42ae7a60198584d21597536",
+      "tree": "3e68fd72e80daeed8f69e0db7c00df041ca617bf"
+    },
+    {
+      "commit": "e5fda831df8bcdfb8f518cdf58fb2223ad042fce",
+      "generation": "f277c377680d3021395dd87cd313d0e9556ebfdc5920091d9980950a08d2012e",
+      "tree": "1a909979837d2c9de88f30d655c4e4b7edc52693"
+    }
+  ],
+  "outputs": [
+    {
+      "bytes": 483,
+      "mode": "Source",
+      "sha256": "c3dc2fbe80bf2950f2e494c5c2717bb5e6ad4ebba1b45930b624a955749fe6b0"
+    },
+    {
+      "bytes": 483,
+      "mode": "Wbc",
+      "sha256": "c3dc2fbe80bf2950f2e494c5c2717bb5e6ad4ebba1b45930b624a955749fe6b0"
+    },
+    {
+      "bytes": 483,
+      "mode": "Native",
+      "sha256": "c3dc2fbe80bf2950f2e494c5c2717bb5e6ad4ebba1b45930b624a955749fe6b0"
+    }
+  ],
+  "records": [
+    {
+      "exit": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "7ce8cc309cbac7e72524f519f60870d6b77f8f882fe9b63d328a0dd9181706ec",
+      "step": "Locked"
+    },
+    {
+      "exit": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "ce43ced1c552e2d2c4880f8d6fd65b0843e91e1fe607b8683295165739cd617a",
+      "step": "Strict"
+    },
+    {
+      "exit": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "efd1bb6dc59011b956481562512b2a77a3952937eb5ccf5a6968c5fa0a6b6317",
+      "step": "Marker"
+    },
+    {
+      "exit": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "c6b64102e9bacc3fb63913914d6343f4dbbd3dfa958c7d72907db85e66cb9f2b",
+      "step": "Source"
+    },
+    {
+      "exit": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "741fb094ef1f15c1174593a9d8d65d094499044f079967e6022659df6bb99a84",
+      "step": "Wbc"
+    },
+    {
+      "exit": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "2ad86ff09559b1a117edae413d2189f6a7eee0a9364475f5e491837bf848ea04",
+      "step": "Native"
+    },
+    {
+      "exit": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "8e58681a725834fae8367e6f824267260b349101b90d009112bba3299ceadf3b",
+      "step": "IndependentDecoder"
+    }
+  ],
+  "scope": "actual finite synthetic own-game VP8 and caller-supplied preencoded Opus timeline to finite local WebM; no implied PCM encode/content correspondence, device, physical, network or live transport",
+  "source": {
+    "Main.wang": "a4d71632501f4c0b97b68c02b168c4b53af251e97268233741ec97a1660cce31",
+    "VerifyGameWebm.py": "9846e653b8383bcee4956b6a996e37ae20eb8d6743cd2ed2d0159eccaebbf1ad",
+    "blackengine-module.toml": "ace1da58116284a0a49788b092116836c8875ce73b698b1ba25a6e4b574ed5d2",
+    "wang-toolchain.toml": "393ee1301547e9c5fb952f9daa9531eef91db7ae57c2796e5238b7bf45282af3",
+    "wang.lock": "c81b2957234d713b673bf35576abaee5db96ad6cb77f72f2f2b836f003930a55",
+    "wang.toml": "944157ba2f3b617bc6befbacc1f7aa68adca9fabfd1215ae1ea38b8223ab30a5"
+  },
+  "strict": {
+    "diagnostics": [],
+    "format": "wang-check/1",
+    "functions": 1278,
+    "modules": 57,
+    "ok": true,
+    "ownership": "strict"
+  },
+  "totals": {
+    "native": 1,
+    "source": 1,
+    "wbc": 1
+  }
+}
