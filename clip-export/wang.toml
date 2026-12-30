@@ -1,0 +1,9 @@
+[package]
+name = "blackengine-screen-recording-clip-export"
+version = "0.1.0"
+entry = "src/ClipExport.wang"
+
+[dependencies]
+GameRecording = { git = "https://github.com/neko233-com/BlackEngine-extension-ScreenRecording", tag = "v0.2.0" }
+Video = { git_package = { origin = "https://github.com/neko233-com/BlackEngine-extension-ScreenRecording", tag = "video-v0.1.0", subdir = "video" } }
+Audio = { git = "https://github.com/neko233-com/wang-audio", tag = "v0.7.0" }

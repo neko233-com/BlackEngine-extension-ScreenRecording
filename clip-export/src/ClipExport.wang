@@ -1,0 +1,88 @@
+// Select exact CaptureTap cadence sequences from a broader owned clip.
+// Synchronous source adapter only; no capture/device or implicit file output.
+import GameRecording;
+import Video;
+import Audio;
+import Binary;
+@Version("1")
+const MaxSigned:int64=9223372036854775807;
+const MaxBytes:int64=67108864;
+pub class SegmentConfig{
+    readonly FirstSequence:int64;readonly FrameCount:int32;
+    readonly Width:int32;readonly Height:int32;readonly Stride:int32;
+    readonly CropX:int32;readonly CropY:int32;readonly CropWidth:int32;readonly CropHeight:int32;
+    readonly FpsNumerator:int32;readonly FpsDenominator:int32;readonly Quality:int32;readonly MatteRgb:int64;
+    readonly MaxRawBytes:int64;readonly MaxJpegBytes:int32;readonly MaxOutputBytes:int32;readonly MaxMcusPerFrame:int32;
+    readonly AudioMode:int32;readonly AudioChannels:int32;readonly AllowFractionalTailTrim:bool;
+}
+pub class SegmentReceipt{
+    readonly Ok:bool;readonly Error:string;readonly Data:bytes;
+    readonly FirstSequence:int64;readonly FrameCount:int32;readonly SourceStartUs:int64;readonly SourceEndUs:int64;readonly OutputDurationUs:int64;
+    readonly SourceAudioStartFrame:int64;readonly SourceAudioEndFrame:int64;readonly EncodedAudioFrames:int64;readonly TailTrimFrames:int64;
+}
+fn Bad(error:string)->SegmentReceipt{return new SegmentReceipt{Ok:false,Error:error,Data:Bytes.New(0),FirstSequence:0,FrameCount:0,SourceStartUs:0,SourceEndUs:0,OutputDurationUs:0,SourceAudioStartFrame:0,SourceAudioEndFrame:0,EncodedAudioFrames:0,TailTrimFrames:0};}
+// floor(index*unit/rate), quotient decomposition prevents a large index
+// multiplication. All callers constrain unit/rate products to int64.
+fn Boundary(index:int64,unit:int64,rate:int64)->int64{
+    if(index<0||unit<1||rate<1){return -1;}
+    const q=index/rate;const r=index%rate;if(q>MaxSigned/unit||r>MaxSigned/unit){return -1;}
+    const a=q*unit;const b=(r*unit)/rate;if(a>MaxSigned-b){return -1;}return a+b;
+}
+pub fn EncodeSegment(clip:GameRecording.Clip,c:SegmentConfig)->SegmentReceipt{
+    const n=c.FrameCount as int64;const first=c.FirstSequence;const rate=c.FpsNumerator as int64;const scale=c.FpsDenominator as int64;
+    if(!clip.Ok||clip.Truncated||clip.Count<1||clip.Count>632||clip.ByteCount<1||(clip.ByteCount as int64)>c.MaxRawBytes||c.MaxRawBytes<1||c.MaxRawBytes>MaxBytes||
+        n<1||n>120||first<1||first>MaxSigned-n||rate<1||scale<1||scale>1001||rate>scale*240){return Bad("ClipConfiguration");}
+    const k=first-1;const unit=1000000*scale;const start=Boundary(k,unit,rate);const end=Boundary(k+n,unit,rate);const duration=Boundary(n,unit,rate);
+    if(start<0||end<=start||duration<=0){return Bad("CadenceCapacity");}
+    var audioStart:int64=0;var audioEnd:int64=0;var audioCount:int64=0;var selectedEnd:int64=0;var tail:int64=0;var bytes:int32=0;
+    if(c.AudioMode==Video.VideoOnly){if(c.AudioChannels!=0||c.AllowFractionalTailTrim){return Bad("AudioMode");}}
+    else if(c.AudioMode==Video.WithPcm16){
+        if(!(c.AudioChannels==1||c.AudioChannels==2)){return Bad("AudioChannels");}
+        const sampleUnit=48000*scale;audioStart=Boundary(k,sampleUnit,rate);audioEnd=Boundary(k+n,sampleUnit,rate);audioCount=Boundary(n,sampleUnit,rate);
+        if(audioStart<0||audioEnd<=audioStart||audioCount<1||audioStart>MaxSigned-audioCount||audioCount>c.MaxRawBytes/((c.AudioChannels as int64)*2)){return Bad("AudioBudget");}
+        selectedEnd=audioStart+audioCount;tail=audioEnd-selectedEnd;
+        if(tail<0||tail>1){return Bad("AudioPhase");}if(tail==1&&!c.AllowFractionalTailTrim){return Bad("FractionalTailTrimRequired");}
+        bytes=(audioCount*(c.AudioChannels as int64)*2) as int32;
+    }else{return Bad("AudioMode");}
+    const pcm=Bytes.New(bytes);const frames:[bytes]=[];const pts:[int64]=[];const durations:[int64]=[];const seq:[int64]=[];const missing:[int64]=[];
+    var nextAudio=audioStart;var selectedAudioPackets:int32=0;
+    for i in 0..clip.Count{
+        const p=clip.ReadAt(i);
+        if(!p.Ok||p.Token!=0||p.SessionGeneration!=clip.SessionGeneration||p.SourceGeneration!=clip.SourceGeneration||p.SourceId!=clip.SourceId||p.EpochCaptureUs!=clip.EpochCaptureUs||p.FeedKind!=clip.FeedKind){return Bad("ClipIdentity");}
+        if(p.Track==GameRecording.Video){
+            if(p.Sequence<first||p.Sequence>=first+n){continue;}
+            const j=frames.Len() as int64;const original=Boundary(p.Sequence-1,unit,rate);const originalEnd=Boundary(p.Sequence,unit,rate);
+            if(j>=n||p.Sequence!=first+j||p.MissingSequence!=0||original<0||originalEnd<=original||p.PtsUs!=original||p.DurationUs!=originalEnd-original||p.Width!=c.Width||p.Height!=c.Height||p.Stride!=c.Stride){return Bad("VideoContinuity");}
+            const outStart=Boundary(j,unit,rate);const outEnd=Boundary(j+1,unit,rate);
+            frames.Insert(frames.Len(),p.Data);pts.Insert(pts.Len(),outStart);durations.Insert(durations.Len(),outEnd-outStart);seq.Insert(seq.Len(),p.Sequence);missing.Insert(missing.Len(),0 as int64);
+        }else if(p.Track==GameRecording.GameAudio){
+            if(c.AudioMode==Video.VideoOnly){return Bad("UnexpectedAudio");}
+            if(p.AudioRate!=48000||p.AudioChannels!=c.AudioChannels||p.AudioFrames<1||p.AudioFrames>48000||p.FirstFrame<0||p.FirstFrame>MaxSigned-(p.AudioFrames as int64)||p.Data.Len()!=p.AudioFrames*p.AudioChannels*4){return Bad("AudioFormat");}
+            const pEnd=p.FirstFrame+(p.AudioFrames as int64);
+            if(pEnd<=audioStart||p.FirstFrame>=audioEnd){continue;}
+            const startPts=Boundary(p.FirstFrame,1000000,48000);const endPts=Boundary(pEnd,1000000,48000);
+            if(p.MissingAudioFrames!=0||p.MissingSequence!=0||p.PtsUs!=startPts||endPts<=startPts||p.DurationUs!=endPts-startPts){return Bad("AudioContinuity");}
+            var lo=p.FirstFrame;if(lo<audioStart){lo=audioStart;}var hi=pEnd;if(hi>audioEnd){hi=audioEnd;}
+            if(lo!=nextAudio||hi<=lo){return Bad("AudioCoverage");}
+            nextAudio=hi;selectedAudioPackets+=1;
+            var encodedHi=hi;if(encodedHi>selectedEnd){encodedHi=selectedEnd;}
+            if(encodedHi>lo){
+                const block=c.AudioChannels*4;const offset=((lo-p.FirstFrame) as int32)*block;const count=(encodedHi-lo) as int32;
+                const length=count*block;
+                if(offset<0||length<1||offset>p.Data.Len()-length){return Bad("AudioSlice");}
+                const part=p.Data.Slice(offset,offset+length);if(part.Len()!=length){return Bad("AudioSlice");}
+                const converted=Audio.ConvertQ31ToPcm16LE(part,c.AudioChannels,48000,count*c.AudioChannels*2);
+                if(!converted.Ok||converted.Frames!=count||converted.Channels!=c.AudioChannels||converted.SampleRate!=48000||converted.Data.Len()!=count*c.AudioChannels*2){return Bad("PcmReceipt");}
+                const dest=((lo-audioStart) as int32)*c.AudioChannels*2;
+                if(!Binary.copy(pcm,dest,converted.Data,0,converted.Data.Len())){return Bad("PcmCopy");}
+            }
+        }else{return Bad("UnsupportedTrack");}
+    }
+    if((frames.Len() as int64)!=n){return Bad("VideoCoverage");}
+    if(c.AudioMode==Video.WithPcm16&&(nextAudio!=audioEnd||selectedAudioPackets<1)){return Bad("AudioCoverage");}
+    var audioRate:int32=0;if(c.AudioMode==Video.WithPcm16){audioRate=48000;}
+    const config=new Video.VideoConfig{Width:c.Width,Height:c.Height,Stride:c.Stride,CropX:c.CropX,CropY:c.CropY,CropWidth:c.CropWidth,CropHeight:c.CropHeight,FpsNumerator:c.FpsNumerator,FpsDenominator:c.FpsDenominator,Quality:c.Quality,MatteRgb:c.MatteRgb,MaxRawBytes:c.MaxRawBytes,MaxJpegBytes:c.MaxJpegBytes,MaxOutputBytes:c.MaxOutputBytes,MaxMcusPerFrame:c.MaxMcusPerFrame,AudioMode:c.AudioMode,SourceAudioPacketCount:selectedAudioPackets,AudioRate:audioRate,AudioChannels:c.AudioChannels};
+    const out=Video.Encode(frames,pts,durations,seq,missing,config,pcm);if(!out.Ok){return Bad(out.Error);}
+    if(out.FrameCount!=c.FrameCount||out.AudioFrames!=audioCount){return Bad("VideoReceipt");}
+    return new SegmentReceipt{Ok:true,Error:"",Data:out.Data,FirstSequence:first,FrameCount:c.FrameCount,SourceStartUs:start,SourceEndUs:end,OutputDurationUs:duration,SourceAudioStartFrame:audioStart,SourceAudioEndFrame:audioEnd,EncodedAudioFrames:audioCount,TailTrimFrames:tail};
+}
