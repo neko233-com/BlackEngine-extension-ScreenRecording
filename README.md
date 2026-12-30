@@ -1,0 +1,64 @@
+# BlackEngine Screen Recording Extension
+
+Own-game capture, replay and distribution plumbing without desktop screen
+privileges. Requires official Wang 1.0.11 and BlackEngine >=0.5.0;
+the extension has its own package version 0.1.0. Initial source uses only
+stock Wang, no external SDK, codec or network transport.
+
+## Initial bounded API
+
+- `Create(videoSlots,videoBytes,audioSlots,audioBytes,micEnabled,budget)`:
+  explicit limits, aggregate <=64 MiB; video <=4 Mi pixels /16 MiB
+  per packet; independent game-audio and optional already-admitted mic lane.
+- `Arm(sessionGeneration,sourceGeneration,epochCaptureUs,feedKind,sourceId)`:
+  exact own-game source name, clean/HUD/camera feed enum; external
+  monotonic epoch in microseconds. Source generation is not OS permission.
+- `SubmitVideo`: top-down RGBA8 owned bytes, exact width/height/stride,
+  per-track strictly increasing sequence/capture and media PTS in
+  microseconds; duration checked, video interval non-overlap is not inferred from increasing start timestamps. The recorder copies bytes before accepting.
+- `SubmitAudio`: interleaved signed Q31 little-endian mono/stereo, fixed
+  48 kHz, exact integer sample-frame offsets/counts. PTS/duration derive
+  once from the rational frame position, not cumulative rounding.
+- Ring overwrite drops oldest in that lane only; records explicit packet
+  drops, missing source sequence and audio sample gaps. Invalid generation,
+  bytes, overlap or time fails before mutation. Input provider never borrows
+  ring storage. Bounded packet count does not claim an arbitrary duration.
+- `Screenshot`: detached exact integer crop of the latest game frame,
+  allowing portrait/landscape region selection. No resampling, OS screenshot,
+  file write, or automatic external share.
+- `Snapshot` and `Highlight`: detached owned packed bytes, packet-aligned
+  time range by inclusive packet-start PTS (not sample-accurate partial packet trim), deterministic tie order video/game audio/mic. Pre/post roll
+  uses caller's monotonic now and requires video through the requested end.
+  Explicit truncated ring history; budget failure returns no partial clip.
+  Label metadata bounded; exact per-packet discontinuities retained.
+- `Clip.Peek/Backpressure/Ack/Cancel`: explicit detached packet retry
+  and sink acceptance. Backpressure cannot advance the cursor. The caller
+  owns the packet and may retry the same token without a second Peek.
+  No encoded container, local export, publishing or livestream transmission
+  is implied by this contract.
+
+Future actual integration: capture owned/fenced RenderGraph resource before
+slot reuse; encode/mux via separately qualified media interfaces; explicit
+local file output, captions/overlay composition and opt-in broadcast sink
+with limits. A desktop recorder is a separate wang-screen-recorder
+provider. No system speaker/mic permission, physical capture, GPU readback,
+GUI, real platform or production performance claim.
+
+## Qualification
+
+Actual official Wang 1.0.11 Mac ARM64 stock CWANG=0: strict root 78 functions/2 modules, test graph 83 functions/3 modules, zero ownership diagnostics; all 3 original synthetic cases independently passed Source VM, WBC and native (no skip or unsupported). Raw SHA256: root strict 6208e5a7060dcc4746e4c3f2fb4ade13f8a70dcd2a41c192226a9b95c67d951a; test strict 45dd3bfdac929d8ebe25a01dde5001234c31e90daf7fddc48f2fb07e1aa0edf4; source 7edf214d936b114f2975211c59684e59fea67894cba3fbfbaae3e19a28e60565; WBC 6115567d9e318a5d569ce66b82e5526f281599ddec3c13afa9bb84350f91ff1b; native 47b6ec4ebea58bfe9ed76684560bcc569d66e2941a2b3cdf32223f42cc3113f2.
+No platform hardware required. Commands from this package root:
+
+```sh
+wang check . --ownership
+wang test tests/ScreenRecording.test.wang --strict -j 1
+wang test tests/ScreenRecording.test.wang --strict -j 1 --wbc
+wang test tests/ScreenRecording.test.wang --strict -j 1 --native
+```
+
+## 中文
+
+游戏自身画面与音频的录制缓冲、截图裁剪、精彩回放和推流数据边界。
+时间统一为微秒，音频保留精确的48kHz采样帧索引；不会请求操作系统
+录屏权限，也不会自动上传、分享或直播。编码、容器、真实图形读回和
+传输需要后续独立验收。

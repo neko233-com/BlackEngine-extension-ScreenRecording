@@ -1,0 +1,267 @@
+// Own-game capture contracts. No OS capture, codec, broadcast, or wall clock.
+import Binary;
+@Version("1")
+
+pub const Video:int32=1;
+pub const GameAudio:int32=2;
+pub const Microphone:int32=3;
+pub const CleanFeed:int32=1;
+pub const HudFeed:int32=2;
+pub const CameraFeed:int32=3;
+pub const MaxAggregateBytes:int32=67108864;
+pub const MaxFrameBytes:int32=16777216;
+pub const SampleRate:int32=48000;
+const MaxTime:int64=9223372036854775807;
+const HeaderStride:int32=14;
+const LaneStride:int32=9;
+
+pub class Packet {
+    readonly Ok:bool;readonly Error:string;
+    readonly SessionGeneration:int64;readonly SourceGeneration:int64;readonly SourceId:string;readonly EpochCaptureUs:int64;
+    readonly Track:int32;readonly FeedKind:int32;readonly Sequence:int64;
+    readonly CaptureUs:int64;readonly PtsUs:int64;readonly DurationUs:int64;
+    readonly Width:int32;readonly Height:int32;readonly Stride:int32;
+    readonly AudioRate:int32;readonly AudioChannels:int32;readonly AudioFrames:int32;
+    readonly FirstFrame:int64;readonly Token:int64;readonly MissingSequence:int64;readonly MissingAudioFrames:int64;
+    readonly Data:bytes;
+}
+fn BadPacket(error:string)->Packet{
+    return new Packet{Ok:false,Error:error,SessionGeneration:0,SourceGeneration:0,SourceId:"",EpochCaptureUs:0,
+        Track:0,FeedKind:0,Sequence:0,CaptureUs:0,PtsUs:0,DurationUs:0,
+        Width:0,Height:0,Stride:0,AudioRate:0,AudioChannels:0,AudioFrames:0,FirstFrame:0,Token:0,MissingSequence:0,MissingAudioFrames:0,Data:Bytes.New(0)};
+}
+pub class SubmitReceipt {
+    readonly Ok:bool;readonly Error:string;readonly DroppedOldest:bool;
+    readonly MissingSequence:int64;readonly MissingAudioFrames:int64;
+}
+fn Refused(error:string)->SubmitReceipt{return new SubmitReceipt{Ok:false,Error:error,DroppedOldest:false,MissingSequence:0,MissingAudioFrames:0};}
+fn FrameUs(frame:int64)->int64{
+    if(frame<0){return -1;}
+    const whole=frame/48000;
+    const remainder=frame%48000;
+    const tail=remainder*1000000/48000;
+    if(whole>(MaxTime-tail)/1000000){return -1;}
+    return whole*1000000+tail;
+}
+pub class Clip {
+    readonly Ok:bool;readonly Error:string;readonly SessionGeneration:int64;readonly SourceGeneration:int64;readonly SourceId:string;readonly EpochCaptureUs:int64;
+    readonly FeedKind:int32;readonly Label:string;readonly StartUs:int64;readonly EndUs:int64;
+    readonly Truncated:bool;readonly Count:int32;readonly ByteCount:int32;
+    private Storage:bytes;private Headers:List<int64>;private Cursor:int32;private Closed:bool;
+    pub fn Remaining()->int32{if(self.Closed){return 0;}return self.Count-self.Cursor;}
+    // Packet bytes are a detached owner's copy. A blocked sink retains
+    // its packet and retries the same token; the cursor advances on ack only.
+    pub fn Peek()->Packet{
+        if(!self.Ok||self.Closed||self.Cursor>=self.Count){return BadPacket("End");}
+        const at=self.Cursor*HeaderStride;
+        const kind=self.Headers.Get(at) as int32;
+        const n=self.Headers.Get(at+9) as int32;
+        const offset=self.Headers.Get(at+12) as int32;
+        const data=Bytes.New(n);
+        if(!Binary.copy(data,0,self.Storage,offset,n)){return BadPacket("Copy");}
+        var width:int32=0;var height:int32=0;var stride:int32=0;
+        var rate:int32=0;var channels:int32=0;var frames:int32=0;
+        if(kind==Video){width=self.Headers.Get(at+5) as int32;height=self.Headers.Get(at+6) as int32;stride=self.Headers.Get(at+7) as int32;}
+        else{rate=SampleRate;channels=self.Headers.Get(at+5) as int32;frames=self.Headers.Get(at+6) as int32;}
+        return new Packet{Ok:true,Error:"",SessionGeneration:self.SessionGeneration,SourceGeneration:self.SourceGeneration,SourceId:self.SourceId,EpochCaptureUs:self.EpochCaptureUs,
+            Track:kind,FeedKind:self.FeedKind,Sequence:self.Headers.Get(at+1),CaptureUs:self.Headers.Get(at+2),
+            PtsUs:self.Headers.Get(at+3),DurationUs:self.Headers.Get(at+4),Width:width,Height:height,Stride:stride,
+            AudioRate:rate,AudioChannels:channels,AudioFrames:frames,FirstFrame:self.Headers.Get(at+8),
+            Token:(self.Cursor as int64)+1,MissingSequence:self.Headers.Get(at+10),MissingAudioFrames:self.Headers.Get(at+11),Data:data};
+    }
+    pub fn Backpressure(token:int64)->bool{return self.Ok&&!self.Closed&&self.Cursor<self.Count&&token==(self.Cursor as int64)+1;}
+    pub fn Ack(token:int64)->bool{
+        if(!self.Backpressure(token)){return false;}
+        self.Cursor+=1;return true;
+    }
+    pub fn Cancel(){self.Closed=true;}
+}
+fn BadClip(error:string)->Clip{
+    return new Clip{Ok:false,Error:error,SessionGeneration:0,SourceGeneration:0,SourceId:"",EpochCaptureUs:0,FeedKind:0,Label:"",StartUs:0,EndUs:0,
+        Truncated:false,Count:0,ByteCount:0,Storage:Bytes.New(0),Headers:List.New(),Cursor:0,Closed:true};
+}
+pub class Recorder {
+    readonly Ready:bool;readonly Error:string;
+    private VideoSlots:int32;private VideoBytes:int32;private AudioSlots:int32;private AudioBytes:int32;
+    private MicEnabled:bool;private Storage:bytes;private Headers:List<int64>;private Lanes:List<int64>;
+    private Session:int64;private Source:int64;private SourceName:string;private EpochUs:int64;private Feed:int32;private Active:bool;
+    pub fn Generation()->int64{return self.Session;}
+    pub fn IsActive()->bool{return self.Ready&&self.Active;}
+    fn Slots(lane:int32)->int32{
+        if(lane==0){return self.VideoSlots;}
+        if(lane==1||lane==2&&self.MicEnabled){return self.AudioSlots;}
+        return 0;
+    }
+    fn SlotBytes(lane:int32)->int32{if(lane==0){return self.VideoBytes;}return self.AudioBytes;}
+    fn Row(lane:int32,slot:int32)->int32{
+        if(lane==0){return slot*HeaderStride;}
+        return (self.VideoSlots+(lane-1)*self.AudioSlots+slot)*HeaderStride;
+    }
+    fn Offset(lane:int32,slot:int32)->int32{
+        if(lane==0){return slot*self.VideoBytes;}
+        return self.VideoSlots*self.VideoBytes+((lane-1)*self.AudioSlots+slot)*self.AudioBytes;
+    }
+    fn LaneOk(track:int32)->bool{return self.Ready&&track>=Video&&track<=Microphone&&self.Slots(track-1)>0;}
+    // Epoch is an externally supplied monotonic capture clock origin in us.
+    // MicEnabled is admission of an already-authorized source, not OS permission.
+    pub fn Arm(session:int64,source:int64,epochUs:int64,feed:int32,sourceId:string)->bool{
+        if(!self.Ready||self.Active||session<=self.Session||source<=0||epochUs<0||feed<CleanFeed||feed>CameraFeed||sourceId.Len()==0||sourceId.Len()>128){return false;}
+        self.Session=session;self.Source=source;self.SourceName=sourceId;self.EpochUs=epochUs;self.Feed=feed;self.Active=true;
+        for i in 0..self.Lanes.Len(){self.Lanes.Set(i,0);}
+        return true;
+    }
+    pub fn Stop(session:int64)->bool{
+        if(!self.Active||session!=self.Session){return false;}
+        self.Active=false;return true;
+    }
+    pub fn Retained(track:int32)->int64{if(!self.LaneOk(track)){return 0;}return self.Lanes.Get((track-1)*LaneStride+1);}
+    pub fn Dropped(track:int32)->int64{if(!self.LaneOk(track)){return 0;}return self.Lanes.Get((track-1)*LaneStride+4);}
+    pub fn MissingSequence(track:int32)->int64{if(!self.LaneOk(track)){return 0;}return self.Lanes.Get((track-1)*LaneStride+5);}
+    pub fn AudioMissingFrames(track:int32)->int64{
+        if(track<GameAudio||!self.LaneOk(track)){return 0;}
+        return self.Lanes.Get((track-1)*LaneStride+7);
+    }
+    fn Admit(track:int32,session:int64,source:int64,sequence:int64,captureUs:int64,ptsUs:int64,durationUs:int64,
+             a:int32,b:int32,c:int32,firstFrame:int64,payload:bytes)->SubmitReceipt{
+        if(!self.Ready||!self.Active||session!=self.Session||source!=self.Source){return Refused("StaleSource");}
+        if(!self.LaneOk(track)){return Refused("TrackDisabled");}
+        const lane=track-1;const at=lane*LaneStride;
+        const lastSequence=self.Lanes.Get(at+2);const lastPts=self.Lanes.Get(at+3);
+        if(sequence<=lastSequence||captureUs<0||ptsUs<0||durationUs<=0||ptsUs>MaxTime-durationUs){return Refused("Timestamp");}
+        if(lastSequence>0&&(ptsUs<=lastPts||captureUs<=self.Lanes.Get(at+8))){return Refused("Timestamp");}
+        if(captureUs>MaxTime-self.EpochUs){return Refused("Timestamp");}
+        const n=payload.Len();
+        if(n<=0||n>self.SlotBytes(lane)){return Refused("Bytes");}
+        var missingAudio:int64=0;
+        if(track!=Video){
+            const previousEnd=self.Lanes.Get(at+6);
+            if(firstFrame<previousEnd||firstFrame>MaxTime-(b as int64)){return Refused("AudioOverlap");}
+            missingAudio=firstFrame-previousEnd;
+        }
+        const gap=sequence-lastSequence-1;
+        if(self.Lanes.Get(at+5)>MaxTime-gap||self.Lanes.Get(at+7)>MaxTime-missingAudio){return Refused("Counter");}
+        const slots=self.Slots(lane);
+        var head=self.Lanes.Get(at) as int32;var count=self.Lanes.Get(at+1) as int32;
+        const dropped=count==slots;
+        if(dropped&&self.Lanes.Get(at+4)==MaxTime){return Refused("Counter");}
+        const slot=(head+count)%slots;
+        const offset=self.Offset(lane,slot);
+        // Owned storage is fixed, and the full packet has been validated.
+        if(!Binary.copy(self.Storage,offset,payload,0,n)){return Refused("Copy");}
+        const h=self.Row(lane,slot);
+        self.Headers.Set(h,track as int64);self.Headers.Set(h+1,sequence);self.Headers.Set(h+2,captureUs);self.Headers.Set(h+3,ptsUs);
+        self.Headers.Set(h+4,durationUs);self.Headers.Set(h+5,a as int64);self.Headers.Set(h+6,b as int64);self.Headers.Set(h+7,c as int64);
+        self.Headers.Set(h+8,firstFrame);self.Headers.Set(h+9,n as int64);self.Headers.Set(h+10,gap);self.Headers.Set(h+11,missingAudio);
+        if(dropped){head=(head+1)%slots;self.Lanes.Set(at+4,self.Lanes.Get(at+4)+1);}
+        else{count+=1;}
+        self.Lanes.Set(at,head as int64);self.Lanes.Set(at+1,count as int64);
+        self.Lanes.Set(at+2,sequence);self.Lanes.Set(at+3,ptsUs);self.Lanes.Set(at+5,self.Lanes.Get(at+5)+gap);
+        self.Lanes.Set(at+7,self.Lanes.Get(at+7)+missingAudio);self.Lanes.Set(at+8,captureUs);
+        if(track!=Video){self.Lanes.Set(at+6,firstFrame+(b as int64));}
+        return new SubmitReceipt{Ok:true,Error:"",DroppedOldest:dropped,MissingSequence:gap,MissingAudioFrames:missingAudio};
+    }
+    pub fn SubmitVideo(session:int64,source:int64,sequence:int64,captureUs:int64,ptsUs:int64,durationUs:int64,
+                        width:int32,height:int32,stride:int32,payload:bytes)->SubmitReceipt{
+        if(width<=0||height<=0||width>8192||height>8192||(width as int64)*(height as int64)>4194304||
+            stride<width*4||stride>MaxFrameBytes||(stride as int64)*(height as int64)>MaxFrameBytes||
+            (payload.Len() as int64)!=(stride as int64)*(height as int64)||durationUs>1000000){return Refused("FrameFormat");}
+        return self.Admit(Video,session,source,sequence,captureUs,ptsUs,durationUs,width,height,stride,0,payload);
+    }
+    // Q31LE interleaved mono/stereo, exact 48kHz sample frame index.
+    pub fn SubmitAudio(track:int32,session:int64,source:int64,sequence:int64,captureUs:int64,
+                        firstFrame:int64,frames:int32,channels:int32,payload:bytes)->SubmitReceipt{
+        if(track<GameAudio||track>Microphone||firstFrame<0||frames<=0||frames>48000||channels<1||channels>2||
+            payload.Len()!=frames*channels*4||firstFrame>MaxTime-(frames as int64)){return Refused("AudioFormat");}
+        const pts=FrameUs(firstFrame);const end=FrameUs(firstFrame+(frames as int64));
+        if(pts<0||end<=pts){return Refused("Timestamp");}
+        return self.Admit(track,session,source,sequence,captureUs,pts,end-pts,channels,frames,0,firstFrame,payload);
+    }
+    // Latest own-game frame, detached exact integer crop; does not read OS.
+    pub fn Screenshot(session:int64,x:int32,y:int32,width:int32,height:int32)->Packet{
+        if(session!=self.Session||session<=0||!self.Ready||self.Retained(Video)<=0){return BadPacket("StaleSource");}
+        const slot=((self.Lanes.Get(0)+self.Lanes.Get(1)-1)%(self.VideoSlots as int64)) as int32;
+        const h=self.Row(0,slot);const w=self.Headers.Get(h+5) as int32;const ht=self.Headers.Get(h+6) as int32;const stride=self.Headers.Get(h+7) as int32;
+        if(x<0||y<0||width<=0||height<=0||x>w||y>ht||width>w-x||height>ht-y){return BadPacket("Crop");}
+        const data=Bytes.New(width*height*4);const offset=self.Offset(0,slot);
+        for i in 0..height{
+            if(!Binary.copy(data,i*width*4,self.Storage,offset+(y+i)*stride+x*4,width*4)){return BadPacket("Copy");}
+        }
+        return new Packet{Ok:true,Error:"",SessionGeneration:self.Session,SourceGeneration:self.Source,SourceId:self.SourceName,EpochCaptureUs:self.EpochUs,Track:Video,FeedKind:self.Feed,
+            Sequence:self.Headers.Get(h+1),CaptureUs:self.Headers.Get(h+2),PtsUs:self.Headers.Get(h+3),DurationUs:self.Headers.Get(h+4),
+            Width:width,Height:height,Stride:width*4,AudioRate:0,AudioChannels:0,AudioFrames:0,FirstFrame:0,Token:0,MissingSequence:self.Headers.Get(h+10),MissingAudioFrames:0,Data:data};
+    }
+    pub fn Snapshot(session:int64,startUs:int64,endUs:int64,maxPackets:int32,maxBytes:int32,label:string)->Clip{
+        if(!self.Ready||session!=self.Session||session<=0){return BadClip("StaleSource");}
+        if(startUs<0||endUs<startUs||maxPackets<1||maxPackets>632||maxBytes<1||maxBytes>MaxAggregateBytes||label.Len()>128){return BadClip("Budget");}
+        var count:int32=0;var total:int32=0;var truncated=false;
+        const cursors:List<int64> =List.New();
+        for lane in 0..3{
+            const at=lane*LaneStride;const n=self.Lanes.Get(at+1) as int32;const slots=self.Slots(lane);
+            var cursor:int32=0;
+            if(n>0){
+                const first=self.Row(lane,self.Lanes.Get(at) as int32);
+                if(self.Lanes.Get(at+4)>0&&self.Headers.Get(first+3)>startUs){truncated=true;}
+            }
+            for i in 0..n{
+                const slot=((self.Lanes.Get(at)+(i as int64))%(slots as int64)) as int32;
+                const h=self.Row(lane,slot);const pts=self.Headers.Get(h+3);
+                if(pts<startUs){cursor+=1;}
+                else if(pts<=endUs){
+                    const bytes=self.Headers.Get(h+9) as int32;
+                    if(count>=maxPackets||bytes>maxBytes-total){return BadClip("Budget");}
+                    count+=1;total+=bytes;
+                }
+            }
+            cursors.Push(cursor as int64);
+        }
+        if(count==0){return BadClip("Empty");}
+        const storage=Bytes.New(total);const headers:List<int64> =List.New();
+        var offset:int32=0;
+        for i in 0..count{
+            var chosen:int32= -1;var chosenSlot:int32=0;var earliest:int64=MaxTime;
+            for lane in 0..3{
+                const at=lane*LaneStride;const cursor=cursors.Get(lane);
+                if(cursor<self.Lanes.Get(at+1)){
+                    const slot=((self.Lanes.Get(at)+cursor)%(self.Slots(lane) as int64)) as int32;
+                    const h=self.Row(lane,slot);const pts=self.Headers.Get(h+3);
+                    if(pts<=endUs&&(chosen<0||pts<earliest)){chosen=lane;chosenSlot=slot;earliest=pts;}
+                }
+            }
+            if(chosen<0){return BadClip("Graph");}
+            const h=self.Row(chosen,chosenSlot);const n=self.Headers.Get(h+9) as int32;
+            if(!Binary.copy(storage,offset,self.Storage,self.Offset(chosen,chosenSlot),n)){return BadClip("Copy");}
+            for field in 0..12{headers.Push(self.Headers.Get(h+field));}
+            headers.Push(offset as int64);headers.Push(0);
+            offset+=n;cursors.Set(chosen,cursors.Get(chosen)+1);
+        }
+        return new Clip{Ok:true,Error:"",SessionGeneration:self.Session,SourceGeneration:self.Source,SourceId:self.SourceName,EpochCaptureUs:self.EpochUs,FeedKind:self.Feed,
+            Label:label,StartUs:startUs,EndUs:endUs,Truncated:truncated,Count:count,ByteCount:total,Storage:storage,Headers:headers,Cursor:0,Closed:false};
+    }
+    pub fn Highlight(session:int64,triggerUs:int64,preUs:int64,postUs:int64,nowUs:int64,maxPackets:int32,maxBytes:int32,label:string)->Clip{
+        if(triggerUs<0||preUs<0||postUs<0||nowUs<0||triggerUs>MaxTime-postUs){return BadClip("Timestamp");}
+        const end=triggerUs+postUs;
+        if(nowUs<end){return BadClip("PostRollPending");}
+        if(!self.Ready||session!=self.Session||self.Retained(Video)<=0){return BadClip("StaleSource");}
+        const slot=((self.Lanes.Get(0)+self.Lanes.Get(1)-1)%(self.VideoSlots as int64)) as int32;
+        const head=self.Row(0,slot);
+        if(self.Headers.Get(head+3)+self.Headers.Get(head+4)<end){return BadClip("PostRollIncomplete");}
+        var start:int64=0;if(preUs<triggerUs){start=triggerUs-preUs;}
+        return self.Snapshot(session,start,end,maxPackets,maxBytes,label);
+    }
+}
+pub fn Create(videoSlots:int32,videoBytes:int32,audioSlots:int32,audioBytes:int32,micEnabled:bool,budget:int32)->Recorder{
+    var valid=videoSlots>=1&&videoSlots<=120&&videoBytes>=4&&videoBytes<=MaxFrameBytes&&audioSlots>=1&&audioSlots<=256&&audioBytes>=4&&audioBytes<=384000&&budget>=1&&budget<=MaxAggregateBytes;
+    var total:int64=0;var slots:int32=0;
+    if(valid){
+        var audioLanes:int32=1;if(micEnabled){audioLanes=2;}
+        total=(videoSlots as int64)*(videoBytes as int64)+(audioSlots as int64)*(audioBytes as int64)*(audioLanes as int64);
+        slots=videoSlots+audioSlots*audioLanes;
+        valid=total<=(budget as int64);
+    }
+    if(!valid){total=0;slots=0;}
+    const headers:List<int64> =List.New();const lanes:List<int64> =List.New();
+    if(valid){for i in 0..(slots*HeaderStride){headers.Push(0);}for i in 0..(3*LaneStride){lanes.Push(0);}}
+    var error="";if(!valid){error="Capacity";}
+    return new Recorder{Ready:valid,Error:error,VideoSlots:videoSlots,VideoBytes:videoBytes,AudioSlots:audioSlots,AudioBytes:audioBytes,
+        MicEnabled:micEnabled,Storage:Bytes.New(total as int32),Headers:headers,Lanes:lanes,Session:0,Source:0,SourceName:"",EpochUs:0,Feed:0,Active:false};
+}

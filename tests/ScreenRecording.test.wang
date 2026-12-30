@@ -1,0 +1,90 @@
+import "../src/ScreenRecording.wang" as Recording;
+@Version("1")
+
+fn Frame(seed:int32)->bytes{
+    const data=Bytes.New(16);
+    for i in 0..16{data[i]=(seed+i)%256;}
+    return data;
+}
+fn Audio(seed:int32)->bytes{
+    const data=Bytes.New(16);
+    for i in 0..16{data[i]=(seed+i)%256;}
+    return data;
+}
+@Test
+fn OwnedVideoRingAndCrop(){
+    const r=Recording.Create(2,16,2,16,false,64);
+    Assert(r.Ready&&r.Arm(1,7,1000,Recording.CleanFeed,"Game/Color"));
+    const a=Frame(10);
+    Assert(r.SubmitVideo(1,7,1,10,10,10,2,2,8,a).Ok);
+    a[0]=255;
+    const s=r.Screenshot(1,1,0,1,2);
+    Assert(s.Ok&&s.Width==1&&s.Height==2&&s.Stride==4&&s.Data.Len()==8);
+    AssertEq(s.Data[0],14);AssertEq(s.Data[4],22);
+    Assert(!r.Screenshot(1,2,0,1,2).Ok);
+    Assert(!r.SubmitVideo(1,8,2,20,20,10,2,2,8,Frame(20)).Ok);
+    Assert(!r.SubmitVideo(1,7,2,20,20,10,2,2,7,Frame(20)).Ok);
+    AssertEq(r.Retained(Recording.Video),1);
+    Assert(r.SubmitVideo(1,7,2,20,20,10,2,2,8,Frame(20)).Ok);
+    const q=r.SubmitVideo(1,7,4,30,30,10,2,2,8,Frame(30));
+    Assert(q.Ok&&q.DroppedOldest&&q.MissingSequence==1);
+    AssertEq(r.Retained(Recording.Video),2);AssertEq(r.Dropped(Recording.Video),1);AssertEq(r.MissingSequence(Recording.Video),1);
+    const clip=r.Snapshot(1,0,40,2,32,"highlight");
+    Assert(clip.Ok&&clip.Truncated&&clip.Count==2&&clip.ByteCount==32);
+    const p=clip.Peek();Assert(p.Ok&&p.Sequence==2&&p.Data[0]==20);
+    Assert(clip.Backpressure(p.Token));Assert(!clip.Ack(99));AssertEq(clip.Remaining(),2);
+    Assert(clip.Ack(p.Token));const next=clip.Peek();Assert(next.Ok&&next.Sequence==4&&next.MissingSequence==1);
+    Assert(r.Stop(1));Assert(!r.SubmitVideo(1,7,5,40,40,10,2,2,8,Frame(40)).Ok);
+    Assert(r.Arm(2,8,2000,Recording.HudFeed,"Game/Color"));
+    AssertEq(r.Retained(Recording.Video),0);AssertEq(next.Data[0],30);
+    Assert(clip.Ack(next.Token));Assert(!clip.Peek().Ok);
+}
+
+@Test
+fn AudioExactClockGapAndSinkOwnership(){
+    const r=Recording.Create(2,16,2,16,true,96);
+    Assert(r.Ready&&r.Arm(10,50,100,Recording.HudFeed,"Game/Color"));
+    Assert(r.SubmitAudio(Recording.GameAudio,10,50,1,1,0,2,2,Audio(40)).Ok);
+    Assert(r.SubmitVideo(10,50,1,2,0,100,2,2,8,Frame(70)).Ok);
+    const later=r.SubmitAudio(Recording.GameAudio,10,50,3,3,4,2,2,Audio(50));
+    Assert(later.Ok&&later.MissingSequence==1&&later.MissingAudioFrames==2);
+    AssertEq(r.AudioMissingFrames(Recording.GameAudio),2);
+    Assert(!r.SubmitAudio(Recording.GameAudio,10,50,4,4,5,2,2,Audio(60)).Ok);
+    Assert(r.SubmitAudio(Recording.Microphone,10,50,1,4,0,2,2,Audio(90)).Ok);
+    Assert(!r.Snapshot(10,0,100,2,64,"small count").Ok);
+    Assert(!r.Snapshot(10,0,100,4,63,"small bytes").Ok);
+    const clip=r.Snapshot(10,0,100,4,64,"mixed");
+    Assert(clip.Ok&&clip.Count==4&&!clip.Truncated);
+    const first=clip.Peek();Assert(first.Track==Recording.Video&&first.PtsUs==0&&first.Data[0]==70);
+    first.Data[0]=255;
+    const same=clip.Peek();Assert(same.Data[0]==70&&same.Token==first.Token);
+    Assert(clip.Backpressure(first.Token)&&clip.Ack(first.Token));
+    const mix=clip.Peek();Assert(mix.Track==Recording.GameAudio&&mix.FirstFrame==0&&mix.DurationUs==41&&mix.Data[0]==40);
+    Assert(clip.Ack(mix.Token));
+    const mic=clip.Peek();Assert(mic.Track==Recording.Microphone&&mic.FirstFrame==0&&mic.Data[0]==90);
+    Assert(clip.Ack(mic.Token));
+    const last=clip.Peek();Assert(last.Track==Recording.GameAudio&&last.FirstFrame==4&&last.PtsUs==83&&last.DurationUs==42&&last.MissingAudioFrames==2);
+    clip.Cancel();AssertEq(clip.Remaining(),0);Assert(!clip.Ack(last.Token));
+    AssertEq(r.Retained(Recording.GameAudio),2);
+}
+
+@Test
+fn HighlightPostRollAndCapacity(){
+    const bad=Recording.Create(120,16777216,256,384000,true,67108864);
+    Assert(!bad.Ready&&!bad.Arm(1,1,0,Recording.CleanFeed,"Game/Color"));AssertEq(bad.Retained(Recording.Video),0);
+    const r=Recording.Create(4,16,1,16,false,80);
+    Assert(r.Ready&&r.Arm(4,2,0,Recording.CameraFeed,"Game/Color"));
+    Assert(!r.SubmitAudio(Recording.Microphone,4,2,1,0,0,2,2,Audio(1)).Ok);
+    Assert(r.SubmitVideo(4,2,1,5,5,10,2,2,8,Frame(1)).Ok);
+    Assert(r.SubmitVideo(4,2,2,15,15,10,2,2,8,Frame(2)).Ok);
+    Assert(r.SubmitVideo(4,2,3,25,25,10,2,2,8,Frame(3)).Ok);
+    Assert(!r.SubmitVideo(4,2,4,25,35,10,2,2,8,Frame(4)).Ok);
+    Assert(!r.Highlight(4,15,10,10,24,4,64,"clip").Ok);
+    const clip=r.Highlight(4,15,10,10,25,4,64,"clip");
+    Assert(!r.Highlight(4,25,0,20,45,4,64,"missing").Ok);
+    Assert(clip.Ok&&clip.SourceId=="Game/Color"&&clip.EpochCaptureUs==0&&clip.StartUs==5&&clip.EndUs==25&&clip.Count==3&&clip.FeedKind==Recording.CameraFeed);
+    Assert(clip.Peek().Data[0]==1);
+    Assert(r.Stop(4));Assert(!r.Arm(4,3,0,Recording.CleanFeed,"Game/Color"));Assert(r.Arm(5,3,0,Recording.CleanFeed,"Game/Color"));
+    Assert(!r.Highlight(4,15,10,10,25,4,64,"clip").Ok);
+    AssertEq(clip.Remaining(),3);
+}
