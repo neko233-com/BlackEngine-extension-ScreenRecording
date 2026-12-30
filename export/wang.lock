@@ -1,0 +1,22 @@
+version = 3
+
+[[packages]]
+name = "GameRecording"
+git = "https://github.com/neko233-com/BlackEngine-extension-ScreenRecording"
+selector = "tag"
+tag = "v0.1.0"
+commit = "6d4a26589ef4c81657c8dd04f86611d86f070620"
+
+[[packages]]
+name = "WangImage"
+git = "https://github.com/neko233-com/wang-image"
+selector = "tag"
+tag = "v0.3.0"
+commit = "978f85ecee029534fbc6a439889ff5a9a31a6683"
+
+[[packages]]
+name = "ByteCodec"
+git = "https://github.com/neko233-com/wang-bytes"
+selector = "branch"
+tag = "main"
+commit = "e5fda831df8bcdfb8f518cdf58fb2223ad042fce"

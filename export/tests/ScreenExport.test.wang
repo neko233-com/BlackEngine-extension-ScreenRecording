@@ -1,0 +1,44 @@
+import "../src/ScreenExport.wang" as Export;
+import GameRecording;
+import WangImage;
+import FileSystem;
+@Version("1")
+
+fn Shot()->GameRecording.Packet{
+    const record=GameRecording.Create(1,16,1,8,false,24);
+    Assert(record.Ready&&record.Arm(1,2,0,GameRecording.CleanFeed,"Game/Color"));
+    const rgba=Crypto.HexDecodeBytes("010203040a141e281122334455667788");
+    Assert(record.SubmitVideo(1,2,1,10,10,1,2,2,8,rgba).Ok);
+    return record.Screenshot(1,1,0,1,2);
+}
+@Test
+fn ExactGameCropPng(){
+    const shot=Shot();Assert(shot.Ok);
+    AssertEq(Crypto.HexEncode(shot.Data),"0a141e2855667788");
+    const png=Export.EncodeScreenshot(shot,2,1024);
+    Assert(png.Ok&&png.Width==1&&png.Height==2);
+    AssertEq(Crypto.HexEncode(png.Data.Slice(0,8)),"89504e470d0a1a0a");
+    const decoded=WangImage.DecodePngRgba8(png.Data,2,1024,100000);
+    Assert(decoded.Ok&&decoded.Width==1&&decoded.Height==2);
+    AssertEq(Crypto.HexEncode(decoded.Data),"0a141e2855667788");
+    Assert(!Export.EncodeScreenshot(shot,1,1024).Ok);
+    Assert(!Export.EncodeScreenshot(shot,2,7).Ok);
+}
+@Test
+fn ExplicitNewFileAndNoClobber(){
+    Assert(Export.ValidPngLeaf("capture-proof.png"));
+    Assert(!Export.ValidPngLeaf("../escape.png"));Assert(!Export.ValidPngLeaf("/absolute.png"));
+    Assert(!Export.ValidPngLeaf("a\\b.png"));Assert(!Export.ValidPngLeaf("a:b.png"));
+    Assert(!Export.ValidPngLeaf(".png"));Assert(!Export.ValidPngLeaf("CON.png"));Assert(!Export.ValidPngLeaf("lpt1.png"));
+    Assert(!Export.ValidPngLeaf("a..png"));Assert(!Export.ValidPngLeaf("a.PNG"));
+    const shot=Shot();
+    Assert(!Export.ExportScreenshotNew(shot,"../escape.png",2,1024).Ok);
+    Assert(!FileSystem.exists("capture-proof.png"));
+    const saved=Export.ExportScreenshotNew(shot,"capture-proof.png",2,1024);
+    Assert(saved.Ok&&saved.FileName=="capture-proof.png"&&saved.Width==1&&saved.Height==2);
+    const bytes=FileSystem.read_byte_buf("capture-proof.png");
+    AssertEq(bytes.Len(),saved.ByteCount);AssertEq(Crypto.Sha256Hex(Crypto.HexEncode(bytes)),saved.Sha256);
+    const again=Export.ExportScreenshotNew(shot,"capture-proof.png",2,1024);
+    Assert(!again.Ok&&again.Error!="");
+    AssertEq(Crypto.HexEncode(FileSystem.read_byte_buf("capture-proof.png")),Crypto.HexEncode(bytes));
+}

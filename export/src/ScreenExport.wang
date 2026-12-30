@@ -1,0 +1,72 @@
+import GameRecording;
+import WangImage;
+import FileSystem;
+@Version("1")
+
+// Official Wang atomic-new bytes writer cap, not a general image size.
+pub const MaxAtomicPngBytes:int32=8388608;
+pub const MaxPixels:int64=4194304;
+
+pub class EncodedScreenshot {
+    readonly Ok:bool;readonly Error:string;readonly Width:int32;readonly Height:int32;
+    readonly Data:bytes;
+}
+fn BadEncoded(error:string)->EncodedScreenshot{
+    return new EncodedScreenshot{Ok:false,Error:error,Width:0,Height:0,Data:Bytes.New(0)};
+}
+pub class ExportReceipt {
+    readonly Ok:bool;readonly Error:string;readonly FileName:string;
+    readonly Width:int32;readonly Height:int32;readonly ByteCount:int32;readonly Sha256:string;
+}
+fn Refused(error:string)->ExportReceipt{
+    return new ExportReceipt{Ok:false,Error:error,FileName:"",Width:0,Height:0,ByteCount:0,Sha256:""};
+}
+// Data is caller-owned. Format validation does not mint capture authority.
+pub fn EncodeScreenshot(packet:GameRecording.Packet,maxPixels:int64,maxOutputBytes:int32)->EncodedScreenshot{
+    if(!packet.Ok||packet.Track!=GameRecording.Video||packet.Token!=0||packet.Width<1||packet.Height<1||
+        packet.Width>8192||packet.Height>8192||packet.Stride!=packet.Width*4||
+        (packet.Width as int64)*(packet.Height as int64)>MaxPixels||
+        maxPixels<1||maxPixels>MaxPixels||(packet.Width as int64)*(packet.Height as int64)>maxPixels||
+        (packet.Data.Len() as int64)!=(packet.Stride as int64)*(packet.Height as int64)||
+        maxOutputBytes<1||maxOutputBytes>MaxAtomicPngBytes){return BadEncoded("FormatOrBudget");}
+    const result=WangImage.EncodePngRgba8(packet.Data,packet.Width,packet.Height,maxPixels,maxOutputBytes);
+    if(!result.Ok){return BadEncoded(result.Error);}
+    if(result.Width!=packet.Width||result.Height!=packet.Height||result.Data.Len()<8||result.Data.Len()>maxOutputBytes){return BadEncoded("CodecReceipt");}
+    return new EncodedScreenshot{Ok:true,Error:"",Width:result.Width,Height:result.Height,Data:result.Data};
+}
+// Filename is a single portable ASCII leaf under caller's already-owned
+// sandbox root. No absolute path, separators, extra dot or Windows device.
+pub fn ValidPngLeaf(name:string)->bool{
+    if(name.Len()<5||name.Len()>96||name.Substr(name.Len()-4,4)!=".png"){return false;}
+    const stem=name.Substr(0,name.Len()-4);
+    if(stem.Len()<1){return false;}
+    const allowed="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-";
+    for i in 0..stem.Len(){if(!allowed.Contains(stem.Substr(i,1))){return false;}}
+    const upper=stem.ToUpper();
+    if(upper=="CON"||upper=="PRN"||upper=="AUX"||upper=="NUL"){return false;}
+    if(upper.Len()==4&&(upper.Substr(0,3)=="COM"||upper.Substr(0,3)=="LPT")&&"123456789".Contains(upper.Substr(3,1))){return false;}
+    return true;
+}
+fn Digest(data:bytes)->string{
+    const size=data.Len() as int64;
+    const begin=Crypto.Sha256Begin(size);if(!Result.IsOk(begin)){return "";}
+    const id=Result.UnwrapOr(begin,0 as int64);if(id<=0){return "";}
+    const add=Crypto.Sha256Append(id,0 as int64,data);
+    if(!Result.IsOk(add)||Result.UnwrapOr(add,-1 as int64)!=size){Crypto.Sha256Abort(id);return "";}
+    const finish=Crypto.Sha256Finish(id);if(!Result.IsOk(finish)){Crypto.Sha256Abort(id);return "";}
+    const hash=Result.UnwrapOr(finish,"");if(hash.Len()!=64){return "";}return hash;
+}
+// Explicit output only; never apply to an existing pathname or auto-share.
+// Wang's atomic-new primitive is the filesystem authority, including race
+// and sandbox refusal. A successful receipt means new file publication.
+pub fn ExportScreenshotNew(packet:GameRecording.Packet,name:string,maxPixels:int64,maxOutputBytes:int32)->ExportReceipt{
+    if(!ValidPngLeaf(name)){return Refused("InvalidLeaf");}
+    const png=EncodeScreenshot(packet,maxPixels,maxOutputBytes);
+    if(!png.Ok){return Refused(png.Error);}
+    const hash=Digest(png.Data);if(hash==""){return Refused("DigestUnavailable");}
+    const written=FileSystem.write_byte_buf_new_atomic_result(name,png.Data);
+    if(!Json.AsBool(Json.Get(written,"ok"))){
+        return Refused("OutputRefused:"+Json.AsString(Json.Get(written,"kind")));
+    }
+    return new ExportReceipt{Ok:true,Error:"",FileName:name,Width:png.Width,Height:png.Height,ByteCount:png.Data.Len(),Sha256:hash};
+}
