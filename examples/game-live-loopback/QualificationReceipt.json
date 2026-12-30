@@ -1,0 +1,105 @@
+{
+  "binary_bytes": 498032,
+  "binary_sha256": "3464a0b71ae7aa86ed6ed680eb0ffdddb4befad919fcc603697530809f7e4a1d",
+  "ffmpeg_sha256": "591260c945d0eef150e3bf82b0ef988bd36a9cecc18ff05d6679617159f0a95e",
+  "localhost": {
+    "cases": [
+      {
+        "endAckBytes": 507,
+        "frames": [
+          {
+            "captureUs": 0,
+            "decodedSha256": "e6ea0ba69e1d8c323fde005b707daea20a3ae401518019436608e79975ed47ac",
+            "packetBytes": 67,
+            "packetSha256": "3b7b6c264b9b42061988db8b5d4d0426b39166b06edf3eb2f5cac081c41bcff9",
+            "ptsUs": 0,
+            "sequence": 1
+          },
+          {
+            "captureUs": 66666,
+            "decodedSha256": "8ae009f3a935422b129905cb73c880a20412153a3f060426e9713b9cfe22c7b2",
+            "packetBytes": 96,
+            "packetSha256": "f89eadb27c9976c1b74c4c4cd3af105db60f26d8a172b74a3f498f2f18b20653",
+            "ptsUs": 66666,
+            "sequence": 2
+          }
+        ],
+        "media": true,
+        "mode": "publish",
+        "peerAckBytes": [
+          377,
+          490
+        ],
+        "peerObservedClose": true,
+        "ptsMs": [
+          0,
+          66
+        ],
+        "wireBytes": 507
+      },
+      {
+        "cancelBeforeMedia": true,
+        "media": false,
+        "mode": "cancel",
+        "wireBytes": 268
+      }
+    ],
+    "externalRuntime": false,
+    "scope": "synthetic own game frame queue to independently verified localhost cleartext RTMP only; explicit drop gap/cancel, developer FFmpeg oracle"
+  },
+  "peer_sha256": "7dafbcd79c7c4589aad9c55873d7342692c8a56c06ff43921a2fbcf86d12ea46",
+  "records": [
+    {
+      "exit": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "a55d2c7b1c0fdac2150b8eb60da42eab194fd62f69fe9fba9e08e10390a852f0",
+      "step": "strict"
+    },
+    {
+      "exit": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "6de404688217020397af1be22bec219a33e971ca3dd306f8673fe17256388574",
+      "step": "source"
+    },
+    {
+      "exit": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "360be2f29124cfa2bbc38fcf9f8b2df9d76e0a1b1712083d42f8445e90cb7dc2",
+      "step": "wbc"
+    },
+    {
+      "exit": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "2ad86ff09559b1a117edae413d2189f6a7eee0a9364475f5e491837bf848ea04",
+      "step": "native"
+    },
+    {
+      "exit": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "0a29da1f0ff6250de567aaeb3de76f6a93b4f876e3de120ae0a6e081941733a4",
+      "step": "build"
+    },
+    {
+      "exit": 0,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "5db110d55b53ccf87f8b90d49aba5f88060f0281e77c94ff86c56751aeeebc03",
+      "step": "localhost"
+    }
+  ],
+  "scope": "exact independent installed source branch, native synthetic localhost cleartext RTMP receiver only, no device or external broadcast",
+  "source": {
+    "src/Main.wang": "0ce0b60143d3963737b4daea94aeae41ff04a3671f3bbd05ac7671802ad60a83",
+    "tests/Installed.test.wang": "cd0cddfef94ef486c81c40d6180886db657fce7f0d93d00faf323b516b553fb4",
+    "wang-toolchain.toml": "393ee1301547e9c5fb952f9daa9531eef91db7ae57c2796e5238b7bf45282af3",
+    "wang.lock": "19c7eae0be101e667365a840a837fb7e1aad0311918d23776a221c36117a7d0b",
+    "wang.toml": "de29022566909dcabcaa3017bb45cdf3b88e2edcf469e6b41754c573f45dc847"
+  },
+  "strict": {
+    "diagnostics": [],
+    "format": "wang-check/1",
+    "functions": 807,
+    "modules": 34,
+    "ok": true,
+    "ownership": "strict"
+  }
+}

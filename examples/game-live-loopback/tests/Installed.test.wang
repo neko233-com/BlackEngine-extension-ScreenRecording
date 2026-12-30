@@ -1,0 +1,12 @@
+import GameRecording;
+import Av;
+import LiveAdapter;
+@Test fn ExactInstalledOwnGameLease(){
+ const r=GameRecording.Create(2,1024,1,4,false,2052);Assert(r.Ready&&r.Arm(41,42,9000000,GameRecording.HudFeed,"ExternalGame"));
+ const live=LiveAdapter.Create(r,new LiveAdapter.LiveConfig{SelectedLive:true,SelectedVideoOnly:true,SessionGeneration:41,SourceGeneration:42,EpochCaptureUs:9000000,FeedKind:GameRecording.HudFeed,SourceId:"ExternalGame",QueueEpoch:8,Width:16,Height:16,QIndex:40,MatteRgb:0,MaxPixels:256,QueueSlots:1,QueueBytes:4091,MaxPacketBytes:4091});Assert(live.Ready);
+ const rgba=Bytes.New(1024);for i in 0..256{rgba[i*4]=(i*7)%256;rgba[i*4+1]=(i*13)%256;rgba[i*4+2]=(i*17)%256;rgba[i*4+3]=255;}
+ Assert(r.SubmitVideo(41,42,1,1000,0,50000,16,16,64,rgba).Ok);const frame=r.Screenshot(41,0,0,16,16);const accepted=live.Offer(r,frame);Assert(accepted.Code==LiveAdapter.Accepted&&accepted.SourceSequence==1&&accepted.QueueSequence==1);const lease=live.Lease(r);Assert(lease.Ok&&lease.CaptureUs==1000&&lease.Pts==0&&lease.Duration==50000&&live.ValidateLease(r,8,1));
+ const decoded=Av.DecodeVp8KeyframeIntraYuv420(lease.Data,256,4091);Assert(decoded.Ok&&decoded.Width==16&&decoded.Height==16&&decoded.I420.Len()==384);
+ Assert(r.SubmitVideo(41,42,2,51000,50000,50000,16,16,64,rgba).Ok);const pressure=live.Offer(r,r.Screenshot(41,0,0,16,16));Assert(pressure.Code==LiveAdapter.DroppedPressure&&pressure.DroppedFrames==1&&live.Count()==1);
+ Assert(live.Ack(r,1)&&live.Count()==0&&!live.ValidateLease(r,8,1));Assert(live.Close()&&!live.Lease(r).Ok);
+}

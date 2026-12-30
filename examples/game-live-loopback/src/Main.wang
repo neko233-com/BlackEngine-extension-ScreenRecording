@@ -1,0 +1,65 @@
+import Streaming;
+import Av;
+import Binary;
+import GameRecording;
+import LiveAdapter;
+fn Clock()->int64{const r=Sys.OsMonotonicMs();Assert(Json.AsBool(Json.Get(r,"ok")));return Json.AsI64(Json.Get(r,"value"));}
+fn SendAll(socket:int64,raw:bytes,deadline:int64)->bool{
+    var at:int32=0;while(at<raw.Len()&&Clock()<deadline){const n=Net.TryTcpSendWindow(socket,raw,at,raw.Len()-at);if(n== -1){Time.SleepMs(1);}else if(n<=0||n>raw.Len()-at){return false;}else{at+=n;}}return at==raw.Len();
+}
+fn ReadExact(socket:int64,count:int32,deadline:int64)->bytes{
+    const data=Bytes.New(count);var at:int32=0;while(at<count&&Clock()<deadline){const n=Net.TryTcpRecvInto(socket,data,at,count-at);if(n== -1){Time.SleepMs(1);}else if(n<=0||n>count-at){return Bytes.New(0);}else{at+=n;}}if(at!=count){return Bytes.New(0);}return data;
+}
+fn ReadWire(socket:int64,chunkBytes:int32,deadline:int64)->bytes{
+    const initial=ReadExact(socket,12,deadline);if(initial.Len()!=12){return Bytes.New(0);}var header=initial.Slice(0,12);
+    if(header[1]==255&&header[2]==255&&header[3]==255){const ext=ReadExact(socket,4,deadline);if(ext.Len()!=4){return Bytes.New(0);}const a=Bytes.New(16);if(!Binary.copy(a,0,header,0,12)||!Binary.copy(a,12,ext,0,4)){return Bytes.New(0);}header=a;}
+    const n=Streaming.RtmpExpectedWireExtent(header,chunkBytes,4096,8192);if(n<=header.Len()){return Bytes.New(0);}
+    const tail=ReadExact(socket,n-header.Len(),deadline);if(tail.Len()!=n-header.Len()){return Bytes.New(0);}const wire=Bytes.New(n);
+    if(!Binary.copy(wire,0,header,0,header.Len())||!Binary.copy(wire,header.Len(),tail,0,tail.Len())){return Bytes.New(0);}return wire;
+}
+fn EndpointOk(endpoint:string)->bool{
+ if(!endpoint.StartsWith("127.0.0.1:")||endpoint.Len()<11||endpoint.Len()>15){return false;}const raw=endpoint.AsBytes();var port=0;for i in 10..raw.Len(){const b=raw[i];if(b<48||b>57){return false;}port=port*10+b-48;}return port>0&&port<=65535;
+}
+fn Frame(record:GameRecording.Recorder,sequence:int64,pts:int64,duration:int64,seed:int32)->GameRecording.Packet{
+ const data=Bytes.New(1024);for y in 0..16{for x in 0..16{const a=(y*16+x)*4;data[a]=(x*13+seed*7)%256;data[a+1]=(y*15+seed*17)%256;data[a+2]=((x+y)*11+seed*3)%256;data[a+3]=255;}}
+ Assert(record.SubmitVideo(3,4,sequence,pts,pts,duration,16,16,64,data).Ok);return record.Screenshot(3,0,0,16,16);
+}
+fn main(){
+ const args=Os.Args();AssertEq(args.Len(),2);const endpoint=args.Get(0);const mode=args.Get(1);Assert(EndpointOk(endpoint)&&(mode=="publish"||mode=="cancel"));
+ const p=Streaming.CreateRtmpPublisher(endpoint,"live","camera",true);Assert(p.Ready());const deadline=Clock()+5000;const socket=Net.TryTcpOpenStart(endpoint,3000);Assert(socket>0);var connected:bool=false;
+ while(Clock()<deadline){const status=Net.TryTcpOpenFinish(socket);if(status==1){connected=true;break;}if(status!=0){break;}Time.SleepMs(1);}
+ if(!connected){Net.Close(socket);Panic("ConnectFailed");}
+ const random=Bytes.New(1528);for i in 0..1528{random[i]=(i*17+3)%256;}
+ const hello=Streaming.RtmpClientHello(123,random);if(!hello.Ok||!SendAll(socket,hello.Data,deadline)){Net.Close(socket);Panic("SendHello");}
+ const reply=ReadExact(socket,3073,deadline);const finish=Streaming.RtmpClientFinish(hello.Data,reply,789);
+ if(!finish.Ok||!SendAll(socket,finish.Data,deadline)||!p.Begin(1)){Net.Close(socket);Panic("Handshake");}
+ for i in 0..32{
+  for j in 0..2{if(!p.Pending()){break;}const output=p.LeaseOutput(1);if(!output.Ok||!SendAll(socket,output.Data,deadline)||!p.AckSend(1,output.Token)){Net.Close(socket);Panic("OutputFailed");}}
+  if(p.Published()&&!p.Pending()){break;}const wire=ReadWire(socket,p.InboundChunkBytes(),deadline);if(wire.Len()==0){Net.Close(socket);Panic("ReadWire");}if(p.AcceptWire(1,wire)!=1){Net.Close(socket);Panic("CommandFailed:"+p.Error());}
+ }
+ if(!p.Published()||!p.Vp8Negotiated()||p.Pending()){Net.Close(socket);Panic("PublishState");}
+ const record=GameRecording.Create(4,1024,1,4,false,4100);Assert(record.Ready&&record.Arm(3,4,1000000,GameRecording.CleanFeed,"GameLive"));
+ const live=LiveAdapter.Create(record,new LiveAdapter.LiveConfig{SelectedLive:true,SelectedVideoOnly:true,SessionGeneration:3,SourceGeneration:4,EpochCaptureUs:1000000,FeedKind:GameRecording.CleanFeed,SourceId:"GameLive",QueueEpoch:19,Width:16,Height:16,QIndex:48,MatteRgb:0,MaxPixels:256,QueueSlots:1,QueueBytes:4091,MaxPacketBytes:4091});Assert(live.Ready);
+ if(mode=="cancel"){Assert(live.Close()&&p.Cancel(1));Net.Close(socket);Io.Println("game-live-cancel-ok");return;}
+ // Public publisher media authority: every sequence/keyframe/end must pass
+ // Queue -> LeaseOutput -> completed send -> AckSend -> actual peer ACK.
+ if(!p.QueueVp8Sequence(1,1,false,6,6,6)){Net.Close(socket);Panic("SequenceQueue");}
+ const sequence=p.LeaseOutput(1);if(!sequence.Ok||!SendAll(socket,sequence.Data,deadline)||!p.AckSend(1,sequence.Token)){Net.Close(socket);Panic("SequenceSend");}
+ const seqAck=ReadWire(socket,p.InboundChunkBytes(),deadline);if(seqAck.Len()==0||p.AcceptWire(1,seqAck)!=1||p.PeerAcknowledgedBytes()!=p.SentWireBytes()){Net.Close(socket);Panic("SequenceAck");}
+ const one=live.Offer(record,Frame(record,1,0,33333,1));Assert(one.Code==LiveAdapter.Accepted&&one.QueueSequence==1&&one.Discontinuity);
+ for i in 0..2{
+  if(i==1){const accepted=live.Offer(record,Frame(record,3,66666,33334,3));Assert(accepted.Code==LiveAdapter.Accepted&&accepted.QueueSequence==2&&accepted.Discontinuity&&live.Dropped()==1);}
+  const lease=live.Lease(record);Assert(lease.Ok&&lease.Sequence==(i as int64)+1&&lease.Epoch==19&&lease.Keyframe&&lease.Discontinuity);
+  if(i==0){const dropped=live.Offer(record,Frame(record,2,33333,33333,2));Assert(dropped.Code==LiveAdapter.DroppedPressure&&dropped.QueueSequence==0&&live.Count()==1);}
+  const decoded=Av.DecodeVp8KeyframeIntraYuv420(lease.Data,256,4091);Assert(decoded.Ok&&decoded.I420.Len()==384);
+  if(!live.ValidateLease(record,lease.Epoch,lease.Sequence)||!p.QueueVp8Keyframe(1,lease.Data,16,16,lease.Pts/1000)){Net.Close(socket);Panic("FrameQueue");}
+  const before=p.SentWireBytes();const output=p.LeaseOutput(1);
+  if(!output.Ok||!live.ValidateLease(record,lease.Epoch,lease.Sequence)||!SendAll(socket,output.Data,deadline)||!p.AckSend(1,output.Token)||p.SentWireBytes()<=before){Net.Close(socket);Panic("FrameSend");}
+  const ack=ReadWire(socket,p.InboundChunkBytes(),deadline);if(ack.Len()==0||p.AcceptWire(1,ack)!=1||p.PeerAcknowledgedBytes()!=p.SentWireBytes()||!live.Ack(record,lease.Sequence)){Net.Close(socket);Panic("FrameAck");}
+  Io.Println("frame|"+ToString(lease.Sequence)+"|"+ToString(lease.CaptureUs)+"|"+ToString(lease.Pts)+"|"+Crypto.Sha256Hex(Crypto.HexEncode(lease.Data))+"|"+Crypto.Sha256Hex(Crypto.HexEncode(decoded.I420)));
+ }
+ Assert(live.Count()==0&&live.Dropped()==1&&live.Close());if(!p.QueueVp8End(1,100)){Net.Close(socket);Panic("EndQueue");}const end=p.LeaseOutput(1);
+ if(!end.Ok||!SendAll(socket,end.Data,deadline)||!p.AckSend(1,end.Token)||!p.VideoEnded()){Net.Close(socket);Panic("EndSend");}
+ const endAck=ReadWire(socket,p.InboundChunkBytes(),deadline);if(endAck.Len()==0||p.AcceptWire(1,endAck)!=1||p.PeerAcknowledgedBytes()!=p.SentWireBytes()){Net.Close(socket);Panic("EndAck");}
+ Assert(p.Cancel(1));Net.Close(socket);Io.Println("game-live-rtmp-ok");
+}
