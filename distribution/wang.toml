@@ -1,0 +1,10 @@
+[package]
+name = "blackengine-screen-recording-distribution"
+version = "0.1.0"
+entry = "src/Distribution.wang"
+
+[dependencies]
+GameRecording = { git = "https://github.com/neko233-com/BlackEngine-extension-ScreenRecording", tag = "v0.2.0" }
+Highlight = { git_package = { origin = "https://github.com/neko233-com/BlackEngine-extension-ScreenRecording", tag = "highlight-v0.1.0", subdir = "highlight" } }
+Segment = { git_package = { origin = "https://github.com/neko233-com/BlackEngine-extension-ScreenRecording", tag = "clip-export-v0.1.0", subdir = "clip-export" } }
+Video = { git_package = { origin = "https://github.com/neko233-com/BlackEngine-extension-ScreenRecording", tag = "video-v0.1.0", subdir = "video" } }

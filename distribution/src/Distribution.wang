@@ -1,0 +1,77 @@
+// Caller-owned own-game mark lifecycle with explicit local/raw-live routes.
+import GameRecording;
+import Highlight;
+import Segment;
+import Video;
+import FileSystem;
+@Version("1")
+pub const LocalHighlight:int32=1;
+pub const CallerLive:int32=2;
+const MaxTime:int64=9223372036854775807;
+pub class PairReceipt{
+    readonly Ok:bool;readonly Error:string;readonly MediaCreated:bool;readonly ManifestCreated:bool;
+    readonly MediaLeaf:string;readonly ManifestLeaf:string;readonly MediaBytes:int32;readonly ManifestBytes:int32;
+    readonly MediaSha256:string;readonly ManifestSha256:string;
+}
+fn NoWrite(error:string)->PairReceipt{return new PairReceipt{Ok:false,Error:error,MediaCreated:false,ManifestCreated:false,MediaLeaf:"",ManifestLeaf:"",MediaBytes:0,ManifestBytes:0,MediaSha256:"",ManifestSha256:""};}
+pub class MarkOwner{
+    readonly Ready:bool;readonly Route:int32;readonly SessionGeneration:int64;readonly SourceGeneration:int64;
+    readonly SourceId:string;readonly EpochCaptureUs:int64;readonly FeedKind:int32;
+    private Phase:int32;private Why:string;private TriggerUs:int64;private PreUs:int64;private PostUs:int64;
+    private LastUs:int64;private MaxPackets:int32;private MaxBytes:int32;private Label:string;
+    pub fn Status()->int32{return self.Phase;}
+    pub fn Error()->string{return self.Why;}
+    fn Match(record:GameRecording.Recorder)->bool{
+        return self.Ready&&record.MatchesArmedSource(self.SessionGeneration,self.SourceGeneration,self.FeedKind,self.SourceId)&&record.MatchesArmedClock(self.SessionGeneration,self.EpochCaptureUs);
+    }
+    // All times signaled here are relative to the exact armed capture epoch.
+    // No wall clock or implicit scheduling. A pre-roll before epoch is refused.
+    pub fn Mark(record:GameRecording.Recorder,triggerUs:int64,preUs:int64,postUs:int64,maxPackets:int32,maxBytes:int32,label:string)->bool{
+        if(self.Phase!=1||!self.Match(record)){self.Why="StateOrSource";return false;}
+        if(triggerUs<0||preUs<0||postUs<0||triggerUs<preUs||triggerUs>MaxTime-postUs||maxPackets<1||maxPackets>632||maxBytes<1||maxBytes>GameRecording.MaxAggregateBytes||label.Len()<1||label.Len()>128){self.Why="MarkConfiguration";return false;}
+        self.TriggerUs=triggerUs;self.PreUs=preUs;self.PostUs=postUs;self.LastUs=triggerUs;self.MaxPackets=maxPackets;self.MaxBytes=maxBytes;self.Label=label;self.Phase=2;self.Why="";return true;
+    }
+    // The root owns the real snapshot and returns invalid/empty without copy
+    // on an invalid session. Error() supplies this owner's refusal reason.
+    pub fn Take(record:GameRecording.Recorder,nowUs:int64)->GameRecording.Clip{
+        if(self.Phase!=2){self.Why="State";return record.Snapshot(-1,0,0,1,1,"");}
+        if(!self.Match(record)){self.Why="StaleSource";self.Phase=5;return record.Snapshot(-1,0,0,1,1,"");}
+        if(nowUs<self.LastUs){self.Why="ClockRegression";return record.Snapshot(-1,0,0,1,1,"");}
+        self.LastUs=nowUs;
+        if(nowUs<self.TriggerUs+self.PostUs){self.Why="PostRollPending";return record.Snapshot(-1,0,0,1,1,"");}
+        const clip=record.Highlight(self.SessionGeneration,self.TriggerUs,self.PreUs,self.PostUs,nowUs,self.MaxPackets,self.MaxBytes,self.Label);
+        if(!clip.Ok){self.Why=clip.Error;return clip;}
+        if(clip.Truncated){self.Why="PreRollTruncated";self.Phase=5;return record.Snapshot(-1,0,0,1,1,"");}
+        self.Phase=3;self.Why="";return clip;
+    }
+    // Cancellation retires this marker only. Previously detached clips are
+    // caller-owned; a caller explicitly cancels its own clip if desired.
+    pub fn Cancel()->bool{if(self.Phase!=1&&self.Phase!=2&&self.Phase!=3){return false;}self.Phase=5;self.Why="Cancelled";return true;}
+    // Explicit new-only pair publication. A second-file failure leaves the
+    // created AVI intact and reports the exact partial receipt, never deletes.
+    // No external effects except the caller-selected local sandbox leaves.
+    pub fn PublishLocal(clip:GameRecording.Clip,c:Segment.SegmentConfig,r:Highlight.Recipe,manifestLeaf:string)->PairReceipt{
+        if(self.Phase!=3||self.Route!=LocalHighlight){return NoWrite("RouteOrState");}
+        if(!clip.Ok||clip.Truncated||clip.SessionGeneration!=self.SessionGeneration||clip.SourceGeneration!=self.SourceGeneration||clip.SourceId!=self.SourceId||clip.EpochCaptureUs!=self.EpochCaptureUs||clip.FeedKind!=self.FeedKind||clip.Label!=self.Label||clip.StartUs!=self.TriggerUs-self.PreUs||clip.EndUs!=self.TriggerUs+self.PostUs){return NoWrite("ClipIdentity");}
+        if(!Video.ValidAviLeaf(r.MediaLeaf)||!Highlight.ValidManifestLeaf(manifestLeaf)){return NoWrite("InvalidLeaf");}
+        const prep=Highlight.Prepare(clip,c,r);if(!prep.Ok){return NoWrite(prep.Error);}
+        if(prep.SourceStartUs<clip.StartUs||prep.SourceEndUs>clip.EndUs){return NoWrite("SegmentOutsideMark");}
+        // Prepare both exact bytes and digest before first publication. State
+        // published-new-only describes the manifest if/when it is written.
+        const doc=Json.Parse(prep.Manifest.AsString());Json.Put(doc,"mediaState",Json.FromString("published-new-only"));
+        const manifest=Json.Stringify(doc).AsBytes();if(manifest.Len()<1||manifest.Len()>16384){return NoWrite("ManifestBudget");}
+        const manifestHash=Highlight.DigestAtomicMedia(manifest);if(manifestHash==""){return NoWrite("DigestUnavailable");}
+        const first=FileSystem.write_byte_buf_new_atomic_result(r.MediaLeaf,prep.Media);
+        if(!Json.AsBool(Json.Get(first,"ok"))){return NoWrite("MediaRefused:"+Json.AsString(Json.Get(first,"kind")));}
+        // A media write is terminal; no retry can silently replace or delete it.
+        self.Phase=4;
+        const second=FileSystem.write_byte_buf_new_atomic_result(manifestLeaf,manifest);
+        const done=Json.AsBool(Json.Get(second,"ok"));var why="";if(!done){why="ManifestRefused:"+Json.AsString(Json.Get(second,"kind"));self.Why=why;}
+        return new PairReceipt{Ok:done,Error:why,MediaCreated:true,ManifestCreated:done,MediaLeaf:r.MediaLeaf,ManifestLeaf:manifestLeaf,MediaBytes:prep.Media.Len(),ManifestBytes:manifest.Len(),MediaSha256:prep.MediaSha256,ManifestSha256:manifestHash};
+    }
+}
+pub fn Create(route:int32,session:int64,source:int64,epochUs:int64,feed:int32,sourceId:string)->MarkOwner{
+    const ok=(route==LocalHighlight||route==CallerLive)&&session>0&&source>0&&epochUs>=0&&feed>=GameRecording.CleanFeed&&feed<=GameRecording.CameraFeed&&sourceId.Len()>0&&sourceId.Len()<=128;
+    var phase=0;var why="Configuration";if(ok){phase=1;why="";}
+    return new MarkOwner{Ready:ok,Route:route,SessionGeneration:session,SourceGeneration:source,SourceId:sourceId,EpochCaptureUs:epochUs,FeedKind:feed,Phase:phase,Why:why,TriggerUs:0,PreUs:0,PostUs:0,LastUs:0,MaxPackets:0,MaxBytes:0,Label:""};
+}

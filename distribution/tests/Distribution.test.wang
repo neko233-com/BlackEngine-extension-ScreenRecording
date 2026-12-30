@@ -1,0 +1,37 @@
+import GameRecording;
+import Highlight;
+import Segment;
+import Video;
+import FileSystem;
+import "../src/Distribution.wang" as Distribution;
+fn Recorder()->GameRecording.Recorder{
+ const r=GameRecording.Create(4,24,1,4,false,100);Assert(r.Ready&&r.Arm(3,4,1000000,GameRecording.CleanFeed,"OwnGame"));return r;
+}
+fn Frame(r:GameRecording.Recorder,seq:int64)->bool{
+ const at=(seq-1)*50000;const data=Crypto.HexDecodeBytes("010203ff112233ff445566ff778899ff99aa11ff123456ff");return r.SubmitVideo(3,4,seq,at,at,50000,3,2,12,data).Ok;
+}
+fn Owner(route:int32)->Distribution.MarkOwner{return Distribution.Create(route,3,4,1000000,GameRecording.CleanFeed,"OwnGame");}
+fn Config()->Segment.SegmentConfig{return new Segment.SegmentConfig{FirstSequence:1,FrameCount:2,Width:3,Height:2,Stride:12,CropX:0,CropY:0,CropWidth:1,CropHeight:2,FpsNumerator:20,FpsDenominator:1,Quality:90,MatteRgb:0,MaxRawBytes:1024,MaxJpegBytes:4096,MaxOutputBytes:8192,MaxMcusPerFrame:1,AudioMode:Video.VideoOnly,AudioChannels:0,AllowFractionalTailTrim:false};}
+fn Recipe(media:string)->Highlight.Recipe{return new Highlight.Recipe{SessionGeneration:3,SourceGeneration:4,SourceId:"OwnGame",EpochCaptureUs:1000000,FeedKind:GameRecording.CleanFeed,Orientation:Highlight.Portrait,Title:"Instant replay",Subtitle:"Test",MediaLeaf:media};}
+@Test fn MarkWaitsForRealCoverageAndRawLiveIsExplicit(){
+ const r=Recorder();const m=Owner(Distribution.CallerLive);Assert(m.Ready&&Frame(r,1));Assert(!m.Mark(r,1000,1001,50000,4,96,"bad"));Assert(m.Mark(r,50000,50000,50000,4,96,"live"));Assert(!m.Take(r,99999).Ok&&m.Error()=="PostRollPending");Assert(!m.Take(r,99998).Ok&&m.Error()=="ClockRegression");Assert(!m.Take(r,100000).Ok&&m.Error()=="PostRollIncomplete");Assert(Frame(r,2));
+ const clip=m.Take(r,100000);Assert(clip.Ok&&m.Status()==3&&clip.Count==2&&clip.StartUs==0&&clip.EndUs==100000);const p=clip.Peek();Assert(p.Ok&&p.Sequence==1&&p.Token==1);Assert(!m.PublishLocal(clip,Config(),Recipe("live.avi"),"live.json").Ok);Assert(!FileSystem.exists("live.avi")&&!m.Take(r,100000).Ok);Assert(m.Cancel());AssertEq(clip.Remaining(),2);Assert(clip.Backpressure(p.Token)&&clip.Ack(p.Token));AssertEq(clip.Remaining(),1);clip.Cancel();
+}
+@Test fn LocalPairSuccessAndNoClobber(){
+ const r=Recorder();const m=Owner(Distribution.LocalHighlight);Assert(Frame(r,1)&&Frame(r,2)&&m.Mark(r,50000,50000,50000,4,96,"local"));const clip=m.Take(r,100000);Assert(clip.Ok);
+ Assert(!m.PublishLocal(clip,Config(),Recipe("../bad.avi"),"local.json").Ok);Assert(!FileSystem.exists("local.json"));
+ const out=m.PublishLocal(clip,Config(),Recipe("local.avi"),"local.json");Assert(out.Ok&&out.MediaCreated&&out.ManifestCreated&&out.MediaBytes>0&&out.ManifestBytes>0&&m.Status()==4);
+ const media=FileSystem.read_byte_buf("local.avi");const manifest=FileSystem.read_byte_buf("local.json");AssertEq(media.Len(),out.MediaBytes);AssertEq(manifest.Len(),out.ManifestBytes);AssertEq(Highlight.DigestAtomicMedia(media),out.MediaSha256);AssertEq(Highlight.DigestAtomicMedia(manifest),out.ManifestSha256);
+ const doc=Json.Parse(manifest.AsString());AssertEq(Json.AsString(Json.Get(doc,"mediaState")),"published-new-only");AssertEq(Json.AsString(Json.Get(doc,"mediaSha256")),out.MediaSha256);AssertEq(Json.AsString(Json.Get(doc,"sourceStartUs")),"0");AssertEq(Json.AsString(Json.Get(doc,"sourceEndUs")),"100000");AssertEq(clip.Remaining(),2);Assert(!m.PublishLocal(clip,Config(),Recipe("local.avi"),"local.json").Ok);
+ const other=Owner(Distribution.LocalHighlight);Assert(other.Mark(r,50000,50000,50000,4,96,"other"));const otherClip=other.Take(r,100000);Assert(otherClip.Ok);const refused=other.PublishLocal(otherClip,Config(),Recipe("local.avi"),"never.json");Assert(!refused.Ok&&!refused.MediaCreated&&!refused.ManifestCreated&&!FileSystem.exists("never.json"));AssertEq(Highlight.DigestAtomicMedia(FileSystem.read_byte_buf("local.avi")),out.MediaSha256);
+}
+@Test fn PartialPairStaleSourceAndCancellation(){
+ const r=Recorder();Assert(Frame(r,1)&&Frame(r,2));const m=Owner(Distribution.LocalHighlight);Assert(m.Mark(r,50000,50000,50000,4,96,"partial"));const clip=m.Take(r,100000);Assert(clip.Ok);
+ const created=FileSystem.write_byte_buf_new_atomic_result("partial.json",Crypto.HexDecodeBytes("a1b2"));Assert(Json.AsBool(Json.Get(created,"ok")));const out=m.PublishLocal(clip,Config(),Recipe("partial.avi"),"partial.json");Assert(!out.Ok&&out.MediaCreated&&!out.ManifestCreated&&m.Status()==4);AssertEq(Crypto.HexEncode(FileSystem.read_byte_buf("partial.json")),"a1b2");AssertEq(Highlight.DigestAtomicMedia(FileSystem.read_byte_buf("partial.avi")),out.MediaSha256);Assert(!m.PublishLocal(clip,Config(),Recipe("other.avi"),"other.json").Ok);Assert(!FileSystem.exists("other.avi"));
+ const stale=Owner(Distribution.CallerLive);Assert(stale.Mark(r,50000,50000,50000,4,96,"stale"));Assert(r.Stop(3)&&r.Arm(5,4,1000001,GameRecording.CleanFeed,"OwnGame"));Assert(!stale.Take(r,100000).Ok&&stale.Error()=="StaleSource"&&stale.Status()==5);
+ const wrong=Distribution.Create(Distribution.CallerLive,5,4,1000000,GameRecording.CleanFeed,"OwnGame");Assert(!wrong.Mark(r,0,0,0,1,24,"wrong-clock"));const cancelled=Distribution.Create(Distribution.LocalHighlight,5,4,1000001,GameRecording.CleanFeed,"OwnGame");Assert(cancelled.Mark(r,0,0,0,1,24,"cancel")&&cancelled.Cancel());Assert(!cancelled.Take(r,0).Ok);Assert(!Distribution.Create(0,5,4,1000001,GameRecording.CleanFeed,"OwnGame").Ready);
+}
+@Test fn BoundedRingTruncationAndBudgetRefusal(){
+ const r=GameRecording.Create(1,24,1,4,false,28);Assert(r.Ready&&r.Arm(3,4,1000000,GameRecording.CleanFeed,"OwnGame"));Assert(Frame(r,1));const mark=Owner(Distribution.CallerLive);Assert(mark.Mark(r,50000,50000,50000,4,96,"truncated"));Assert(Frame(r,2));AssertEq(r.Dropped(GameRecording.Video),1);Assert(!mark.Take(r,100000).Ok&&mark.Error()=="PreRollTruncated"&&mark.Status()==5);
+ const room=Recorder();Assert(Frame(room,1)&&Frame(room,2));const tooSmall=Owner(Distribution.CallerLive);Assert(tooSmall.Mark(room,50000,50000,50000,1,24,"budget"));Assert(!tooSmall.Take(room,100000).Ok&&tooSmall.Error()=="Budget");Assert(tooSmall.Cancel());
+}
