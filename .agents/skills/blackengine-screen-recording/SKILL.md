@@ -38,3 +38,7 @@ or external upload, no multi-file atomicity.
 ## Scoped actual two-track timeline
 
 [A/V Timeline0.1.0](https://github.com/neko233-com/BlackEngine-extension-ScreenRecording/releases/tag/av-timeline-v0.1.0) bounded own-game VP8 plus caller-supplied preencoded Opus TOC/duration only, exact rational 48k sample/µs order, pressure retry and explicit gaps, no silent audio-only/video-only finish. Actual Mac3×3 and representative independently installed exact CameraFeed source1×3, strict1140/54. No PCM audio encoder/decoder, content correspondence, mux, capture or external distribution claim.
+
+## Actual capture-to-local-highlight composition
+
+[Capture-to-highlight composition](https://github.com/neko233-com/BlackEngine-extension-ScreenRecording/tree/be11e784de3087435821ceca0dcd13abd7b08f99/examples/game-capture-highlight) independently installed 13 exact stable source graph, actual Linux strict883/44 and representative 1×3, two padded synthetic HUD leases copy-before-release, marked post-roll local new-only AVI1552/manifest722 exact across modes, no overwrite or stale rearm. First isolated Graph seed failed before runtime; actual direct official app Graph lock then separate Capture/Adapter resolved, no manual lock. No physical GPU/device, user media, audio or external share.
