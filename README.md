@@ -85,7 +85,7 @@ wang test tests/ScreenRecording.test.wang --strict -j 1 --native
 
 ## Scoped actual two-track timeline
 
-[A/V Timeline0.1.0](https://github.com/neko233-com/BlackEngine-extension-ScreenRecording/releases/tag/av-timeline-v0.1.0) bounded own-game VP8 plus caller-supplied preencoded Opus TOC/duration only, exact rational 48k sample/µs order, pressure retry and explicit gaps, no silent audio-only/video-only finish. Actual Mac3×3 and representative independently installed exact CameraFeed source1×3, strict1140/54. No PCM audio encoder/decoder, content correspondence, mux, capture or external distribution claim.
+[A/V Timeline0.1.1](https://github.com/neko233-com/BlackEngine-extension-ScreenRecording/releases/tag/av-timeline-v0.1.1) retains the bounded own-game VP8 plus caller-supplied preencoded Opus TOC/duration-only queue, exact rational 48k sample/µs order, pressure retry and explicit gaps, no silent audio-only/video-only finish. Dependency-only AV0.8 repin, source/tests unchanged; actual Mac3×3 strict1167/54 and exact independent post-tag CameraFeed1×3 strict1169/56. [Finite game A/V→WebM composition](https://github.com/neko233-com/BlackEngine-extension-ScreenRecording/tree/ab0ad71c70180e7e182def2810a96b2e0f6e1860/examples/game-av-webm) uses stable avmux0.1 and nine exact installed Git generations; actual strict1278/57 and1×3, same483B atomic-new WebM, two synthetic 16×16 VP8 frames PTS0/20000µs and two supplied Opus packets, 40ms. Independent decoder actual complete I420768B and PCM3840B/1920 samples equal separately framed Ogg source, audio sample PTS0/960. No game PCM→Opus encoder/content correspondence, physical/device/capture, live audio, external broadcast or throughput claim.
 
 ## Actual capture-to-local-highlight composition
 

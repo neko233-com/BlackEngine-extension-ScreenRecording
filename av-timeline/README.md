@@ -1,9 +1,14 @@
 # Own-game VP8 + caller-preencoded Opus timeline (stable bounded source)
 
-Version0.1.0, stock Wang1.0.11, BlackEngine >=0.5.0. Uses exact stable
-GameRecording0.2, AV0.7, Audio0.9 and Streaming0.3. The v3 lock is real;
-seven immutable installed Git generations, acquisition of Audio0.9 separately
-from prior exact seeded graph, transport-disabled get unchanged.
+Version0.1.1, stock Wang1.0.11, BlackEngine >=0.5.0. Exact stable
+GameRecording0.2, AV0.8, Audio0.9 and Streaming0.3. Dependency-only AV0.8
+repin: source/tests unchanged, official separate named acquisitions and
+restored full manifest generated real seven-generation v3 lock SHA256
+`371c5fa705ae796b0ee18562005726469ca67cce023f4777fc9c8ecff640587c`.
+The prior lock refused conflicting AV pins before regeneration; no manual edit.
+Current exact package receipt `1ea9b74cb0333f23c3a85ba557898597fa2acef2db00ac5e90bade4a22f79b6e` and post-tag installed receipt
+`8cc1b71773c3afe246c482c49cbe0ecdda32cd62862dd716ae377f65a75bd469`,
+external v3 lock `17bfd8102e4d2f631dd002e3dcd591b43f2807f9ddc3f135ba3112877e68eff6`.
 
 - `Create(record, Config)` requires explicit selected preencoded Opus and
   exact armed session/source/feed/sourceId/capture epoch. Tight aligned16
@@ -51,6 +56,11 @@ regardless of gap opt-in. Actual explicit aligned two-track completion.
 Lock SHA256 `cb469e0b7f1e810d2523978632ed2489ce4757a9f3b5475d24673c8febeeea68`;
 actual private raw receipt SHA256
 `7e3041ca2c914769c7f67e1673cbc736815e4c31e4a6961bccc384de9824ce39`.
-[A/V Timeline0.1.0](https://github.com/neko233-com/BlackEngine-extension-ScreenRecording/releases/tag/av-timeline-v0.1.0) bounded own-game VP8 plus caller-supplied preencoded Opus TOC/duration only, exact rational 48k sample/µs order, pressure retry and explicit gaps, no silent audio-only/video-only finish. Actual Mac3×3 and representative independently installed exact CameraFeed source1×3, strict1140/54. No PCM audio encoder/decoder, content correspondence, mux, capture or external distribution claim.
+Historical qualified 0.1.0 source: [A/V Timeline0.1.0](https://github.com/neko233-com/BlackEngine-extension-ScreenRecording/releases/tag/av-timeline-v0.1.0) bounded own-game VP8 plus caller-supplied preencoded Opus TOC/duration only, exact rational 48k sample/µs order, pressure retry and explicit gaps, no silent audio-only/video-only finish. Actual Mac3×3 and representative independently installed exact CameraFeed source1×3, strict1140/54. No PCM audio encoder/decoder, content correspondence, mux, capture or external distribution claim.
+
 External exact immutable branch commit d0461fc4b0e0ce3c348dfd6e3e481c0584f049ed, eight clean generations, all nine package paths exact, installed lock SHA256 `628b01635e0a6acee64d33dbe9779492698529e3f6131f063faa3c07c4631405` and receipt `176d6d61cb31ed002c8234a2360b7950969684486c051d5a74f733460415b92f`.
 Stable immutable component tag points to the identical already qualified source; no separate tagged runtime repeat claimed.
+
+## Current 0.1.1 and developer composition
+
+[A/V Timeline0.1.1](https://github.com/neko233-com/BlackEngine-extension-ScreenRecording/releases/tag/av-timeline-v0.1.1) retains the bounded own-game VP8 plus caller-supplied preencoded Opus TOC/duration-only queue, exact rational 48k sample/µs order, pressure retry and explicit gaps, no silent audio-only/video-only finish. Dependency-only AV0.8 repin, source/tests unchanged; actual Mac3×3 strict1167/54 and exact independent post-tag CameraFeed1×3 strict1169/56. [Finite game A/V→WebM composition](https://github.com/neko233-com/BlackEngine-extension-ScreenRecording/tree/ab0ad71c70180e7e182def2810a96b2e0f6e1860/examples/game-av-webm) uses stable avmux0.1 and nine exact installed Git generations; actual strict1278/57 and1×3, same483B atomic-new WebM, two synthetic 16×16 VP8 frames PTS0/20000µs and two supplied Opus packets, 40ms. Independent decoder actual complete I420768B and PCM3840B/1920 samples equal separately framed Ogg source, audio sample PTS0/960. No game PCM→Opus encoder/content correspondence, physical/device/capture, live audio, external broadcast or throughput claim.
