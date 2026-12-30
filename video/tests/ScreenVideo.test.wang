@@ -1,0 +1,43 @@
+import "../src/ScreenVideo.wang" as Video;
+import FileSystem;
+@Version("1")
+fn Config(mode:int32,packets:int32,rate:int32,channels:int32)->Video.VideoConfig{
+    return new Video.VideoConfig{Width:2,Height:2,Stride:12,CropX:0,CropY:0,CropWidth:2,CropHeight:2,FpsNumerator:30000,FpsDenominator:1001,Quality:90,MatteRgb:0,MaxRawBytes:16384,MaxJpegBytes:4096,MaxOutputBytes:16384,MaxMcusPerFrame:1,AudioMode:mode,SourceAudioPacketCount:packets,AudioRate:rate,AudioChannels:channels};
+}
+fn Frames()->[bytes]{
+    return [Crypto.HexDecodeBytes("ff0000ff00ff00ffaabbccdd0000ffffffffffffaabbccdd"),Crypto.HexDecodeBytes("010203000a141e28aabbccdd1122334455667788aabbccdd")];
+}
+@Test fn RealMjpegVideoAndExplicitPcm(){
+    const f=Frames();const config=Config(Video.VideoOnly,0,0,0);
+    const v=Video.Encode(f,[0 as int64,33366],[33366 as int64,33367],[7 as int64,8],[0 as int64,0],config,Bytes.New(0));
+    Assert(v.Ok&&v.FrameCount==2&&v.AudioFrames==0&&v.Width==2&&v.Height==2);AssertEq(Crypto.HexEncode(v.Data.Slice(0,4)),"52494646");
+    Assert(Json.AsBool(Json.Get(FileSystem.write_byte_buf_new_atomic_result("video-proof.avi",v.Data),"ok")));
+    AssertEq(Crypto.HexEncode(f.Get(1)),"010203000a141e28aabbccdd1122334455667788aabbccdd");
+    const pcm=Bytes.New(6406);for i in 0..6406{pcm[i]=(i*31+7)%256;}
+    const audio=Config(Video.WithPcm16,2,48000,1);const av=Video.Encode(f,[0 as int64,33366],[33366 as int64,33367],[7 as int64,8],[0 as int64,0],audio,pcm);
+    Assert(av.Ok&&av.FrameCount==2&&av.AudioFrames==3203);AssertEq(Crypto.HexEncode(av.Data.Slice(0,4)),"52494646");
+    Assert(Json.AsBool(Json.Get(FileSystem.write_byte_buf_new_atomic_result("audio-proof.avi",av.Data),"ok")));
+}
+@Test fn RefuseImplicitAudioAndTimelineGaps(){
+    const f=Frames();const config=Config(Video.VideoOnly,0,0,0);const input=Config(Video.VideoOnly,1,0,0);const pcm=Bytes.New(6406);
+    Assert(!Video.Encode(f,[0 as int64,33366],[33366 as int64,33367],[7 as int64,8],[0 as int64,0],input,Bytes.New(0)).Ok);
+    Assert(!Video.Encode(f,[0 as int64,33366],[33366 as int64,33367],[7 as int64,8],[0 as int64,0],config,pcm).Ok);
+    Assert(!Video.Encode(f,[0 as int64,33367],[33366 as int64,33367],[7 as int64,8],[0 as int64,0],config,Bytes.New(0)).Ok);
+    Assert(!Video.Encode(f,[0 as int64,33366],[33366 as int64,33367],[7 as int64,9],[0 as int64,0],config,Bytes.New(0)).Ok);
+    Assert(!Video.Encode(f,[0 as int64,33366],[33366 as int64,33367],[7 as int64,8],[0 as int64,1],config,Bytes.New(0)).Ok);
+    Assert(!Video.Encode(f,[0 as int64,33366],[33366 as int64,33367],[7 as int64,8],[0 as int64,0],Config(Video.WithPcm16,1,48000,1),pcm.Slice(0,6404)).Ok);
+}
+
+@Test fn LocalAviNewNoClobber(){
+    const f=Frames();const config=Config(Video.VideoOnly,0,0,0);
+    Assert(Video.ValidAviLeaf("local-export.avi"));Assert(!Video.ValidAviLeaf("../local-export.avi"));Assert(!Video.ValidAviLeaf("/absolute.avi"));Assert(!Video.ValidAviLeaf("a\\b.avi"));Assert(!Video.ValidAviLeaf("CON.avi"));Assert(!Video.ValidAviLeaf("Lpt1.avi"));Assert(!Video.ValidAviLeaf("a.AVI"));
+    const huge=new Video.VideoConfig{Width:2,Height:2,Stride:12,CropX:0,CropY:0,CropWidth:2,CropHeight:2,FpsNumerator:30000,FpsDenominator:1001,Quality:90,MatteRgb:0,MaxRawBytes:16384,MaxJpegBytes:4096,MaxOutputBytes:8388609,MaxMcusPerFrame:1,AudioMode:Video.VideoOnly,SourceAudioPacketCount:0,AudioRate:0,AudioChannels:0};
+    Assert(!FileSystem.exists("local-export.avi"));
+    const bad=Video.ExportAviNew(f,[0 as int64,33366],[33366 as int64,33367],[7 as int64,8],[0 as int64,0],huge,Bytes.New(0),"local-export.avi");Assert(!bad.Ok&&bad.Error=="AtomicOutputBudget"&&!FileSystem.exists("local-export.avi"));
+    const invalid=Video.ExportAviNew(f,[0 as int64,33366],[33366 as int64,33367],[7 as int64,8],[0 as int64,0],config,Bytes.New(0),"../escape.avi");Assert(!invalid.Ok&&invalid.Error=="InvalidLeaf");
+    const good=Video.ExportAviNew(f,[0 as int64,33366],[33366 as int64,33367],[7 as int64,8],[0 as int64,0],config,Bytes.New(0),"local-export.avi");
+    Assert(good.Ok&&good.ByteCount==1632&&good.FrameCount==2&&good.AudioFrames==0&&good.FileName=="local-export.avi");AssertEq(good.Sha256,"3eb7febddefa2a37416fc1425bf298f788b11efc66a14d560aae11d400bf66b6");
+    const changed=Frames();const first=changed.Get(0);first[0]=17;
+    const again=Video.ExportAviNew(changed,[0 as int64,33366],[33366 as int64,33367],[7 as int64,8],[0 as int64,0],config,Bytes.New(0),"local-export.avi");Assert(!again.Ok&&again.Error!="");
+    const actual=FileSystem.read_byte_buf("local-export.avi");AssertEq(actual.Len(),good.ByteCount);AssertEq(Crypto.Sha256Hex(Crypto.HexEncode(actual)),good.Sha256);
+}

@@ -1,0 +1,118 @@
+// Bounded CFR own-data MJPEG/AVI encoder and optional explicit PCM16LE.
+// Does not grant a capture source, read devices, persist or deliver externally.
+import Binary;
+import Av;
+import WangImage;
+import FileSystem;
+@Version("1")
+pub const VideoOnly:int32=1;
+pub const WithPcm16:int32=2;
+const MaxBuffer:int64=67108864;
+const MaxRawFrame:int64=16777216;
+const MaxSigned:int64=9223372036854775807;
+pub class VideoConfig{
+    readonly Width:int32;readonly Height:int32;readonly Stride:int32;
+    readonly CropX:int32;readonly CropY:int32;readonly CropWidth:int32;readonly CropHeight:int32;
+    readonly FpsNumerator:int32;readonly FpsDenominator:int32;readonly Quality:int32;readonly MatteRgb:int64;
+    readonly MaxRawBytes:int64;readonly MaxJpegBytes:int32;readonly MaxOutputBytes:int32;readonly MaxMcusPerFrame:int32;
+    readonly AudioMode:int32;readonly SourceAudioPacketCount:int32;readonly AudioRate:int32;readonly AudioChannels:int32;
+}
+pub class EncodedVideo{
+    readonly Ok:bool;readonly Error:string;readonly Data:bytes;
+    readonly Width:int32;readonly Height:int32;readonly FrameCount:int32;
+    readonly FpsNumerator:int32;readonly FpsDenominator:int32;readonly AudioFrames:int64;
+}
+fn Bad(e:string)->EncodedVideo{return new EncodedVideo{Ok:false,Error:e,Data:Bytes.New(0),Width:0,Height:0,FrameCount:0,FpsNumerator:0,FpsDenominator:0,AudioFrames:0};}
+fn Boundary(i:int64,unit:int64,rate:int64)->int64{return (i*unit)/rate;}
+// Arrays are caller-owned immutable input for this synchronous operation.
+// PTS relative to clip start, exact CFR duration and sequence gap controls.
+// PCM is separately explicitly mixed/converted by caller and begins at clip
+// frame zero; it is never inferred from arbitrary raw Q31 or dropped audio.
+pub fn Encode(frames:[bytes],ptsUs:[int64],durationUs:[int64],sequence:[int64],missing:[int64],config:VideoConfig,pcm16:bytes)->EncodedVideo{
+    const n=frames.Len();const w=config.Width;const h=config.Height;const stride=config.Stride;
+    const cx=config.CropX;const cy=config.CropY;const cw=config.CropWidth;const ch=config.CropHeight;
+    const fpsN=config.FpsNumerator as int64;const fpsD=config.FpsDenominator as int64;
+    if(n<1||n>65535||ptsUs.Len()!=n||durationUs.Len()!=n||sequence.Len()!=n||missing.Len()!=n||
+        w<1||h<1||w>8192||h>8192||stride<w*4||stride>32768||(w as int64)*(h as int64)>4194304||
+        cx<0||cy<0||cw<1||ch<1||cw>w||ch>h||cx>w-cw||cy>h-ch||
+        fpsN<1||fpsD<1||fpsD>1001||fpsN>fpsD*240||config.Quality<1||config.Quality>100||config.MatteRgb<0||config.MatteRgb>16777215||
+        config.MaxRawBytes<1||config.MaxRawBytes>MaxBuffer||config.MaxJpegBytes<609||config.MaxJpegBytes>16777216||
+        config.MaxOutputBytes<332||config.MaxOutputBytes>67108864||config.MaxMcusPerFrame<1){return Bad("Configuration");}
+    const frameBytes=(stride as int64)*(h as int64);const count=n as int64;
+    if(frameBytes>MaxRawFrame||frameBytes>config.MaxRawBytes/count){return Bad("RawBudget");}
+    const unit=1000000*fpsD;const first=sequence.Get(0);
+    if(first<1||first>MaxSigned-(count-1)){return Bad("Sequence");}
+    for i in 0..n{
+        const k=i as int64;const start=Boundary(k,unit,fpsN);const end=Boundary(k+1,unit,fpsN);
+        if(frames.Get(i).Len() as int64!=frameBytes||ptsUs.Get(i)!=start||durationUs.Get(i)!=end-start||sequence.Get(i)!=first+k||missing.Get(i)!=0){return Bad("FrameTimeline");}
+    }
+    var audioFrames:int64=0;const audioBytes=pcm16.Len() as int64;
+    if(config.AudioMode==VideoOnly){
+        if(config.SourceAudioPacketCount!=0||audioBytes!=0||config.AudioRate!=0||config.AudioChannels!=0){return Bad("UnexpectedAudio");}
+    }else if(config.AudioMode==WithPcm16){
+        if(config.SourceAudioPacketCount<1||config.SourceAudioPacketCount>65535||config.AudioRate!=48000||!(config.AudioChannels==1||config.AudioChannels==2)){return Bad("AudioConfig");}
+        audioFrames=Boundary(count,48000*fpsD,fpsN);
+        if(audioFrames<1||audioFrames*(config.AudioChannels as int64)*2!=audioBytes||audioBytes>config.MaxRawBytes-frameBytes*count){return Bad("AudioCoverage");}
+    }else{return Bad("AudioMode");}
+    if(audioBytes>config.MaxOutputBytes as int64-332){return Bad("OutputBudget");}
+    const encoded:[bytes] = [];var used:int64=audioBytes;
+    const rowBytes=cw*4;
+    for i in 0..n{
+        const raw=frames.Get(i);const tight=Bytes.New(rowBytes*ch);
+        for row in 0..ch{if(!Binary.copy(tight,row*rowBytes,raw,(cy+row)*stride+cx*4,rowBytes)){return Bad("Copy");}}
+        const remaining=(config.MaxOutputBytes as int64)-used;
+        if(remaining<609){return Bad("OutputBudget");}
+        var limit=config.MaxJpegBytes;if((limit as int64)>remaining){limit=remaining as int32;}
+        const jpg=WangImage.EncodeJpegRgb24(tight,cw,ch,config.Quality,config.MatteRgb,limit,config.MaxMcusPerFrame);
+        if(!jpg.Ok){return Bad(jpg.Error);}
+        if(jpg.Width!=cw||jpg.Height!=ch||jpg.Data.Len()<1||jpg.Data.Len()>limit){return Bad("CodecReceipt");}
+        used+=jpg.Data.Len() as int64;encoded.Insert(encoded.Len(),jpg.Data);
+    }
+    if(config.AudioMode==VideoOnly){
+        const out=Av.MuxAviMjpeg(encoded,cw,ch,config.FpsNumerator,config.FpsDenominator,config.MaxOutputBytes);
+        if(!out.Ok){return Bad(out.Error);}
+        if(out.Width!=cw||out.Height!=ch||out.FrameCount!=n||out.FpsNumerator!=config.FpsNumerator||out.FpsDenominator!=config.FpsDenominator||out.Data.Len()<12||out.Data.Len()>config.MaxOutputBytes){return Bad("MuxReceipt");}
+        return new EncodedVideo{Ok:true,Error:"",Data:out.Data,Width:cw,Height:ch,FrameCount:n,FpsNumerator:config.FpsNumerator,FpsDenominator:config.FpsDenominator,AudioFrames:0};
+    }
+    const out=Av.MuxAviMjpegPcm16(encoded,cw,ch,config.FpsNumerator,config.FpsDenominator,pcm16,config.AudioRate,config.AudioChannels,config.MaxOutputBytes);
+    if(!out.Ok){return Bad(out.Error);}
+    if(out.Width!=cw||out.Height!=ch||out.FrameCount!=n||out.FpsNumerator!=config.FpsNumerator||out.FpsDenominator!=config.FpsDenominator||out.AudioRate!=config.AudioRate||out.AudioChannels!=config.AudioChannels||out.AudioFrames!=audioFrames||out.Data.Len()<12||out.Data.Len()>config.MaxOutputBytes){return Bad("MuxReceipt");}
+    return new EncodedVideo{Ok:true,Error:"",Data:out.Data,Width:cw,Height:ch,FrameCount:n,FpsNumerator:config.FpsNumerator,FpsDenominator:config.FpsDenominator,AudioFrames:audioFrames};
+}
+
+// Separate explicit local file authority; pure Encode retains its own 64MiB
+// output bound. The official atomic-new writer accepts at most 8MiB.
+pub const MaxAtomicAviBytes:int32=8388608;
+pub class ExportReceipt{
+    readonly Ok:bool;readonly Error:string;readonly FileName:string;
+    readonly Width:int32;readonly Height:int32;readonly FrameCount:int32;
+    readonly AudioFrames:int64;readonly ByteCount:int32;readonly Sha256:string;
+}
+fn ExportBad(error:string)->ExportReceipt{return new ExportReceipt{Ok:false,Error:error,FileName:"",Width:0,Height:0,FrameCount:0,AudioFrames:0,ByteCount:0,Sha256:""};}
+pub fn ValidAviLeaf(name:string)->bool{
+    if(name.Len()<5||name.Len()>96||name.Substr(name.Len()-4,4)!=".avi"){return false;}
+    const stem=name.Substr(0,name.Len()-4);if(stem.Len()<1){return false;}
+    const allowed="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-";
+    for i in 0..stem.Len(){if(!allowed.Contains(stem.Substr(i,1))){return false;}}
+    const upper=stem.ToUpper();if(upper=="CON"||upper=="PRN"||upper=="AUX"||upper=="NUL"){return false;}
+    if(upper.Len()==4&&(upper.Substr(0,3)=="COM"||upper.Substr(0,3)=="LPT")&&"123456789".Contains(upper.Substr(3,1))){return false;}
+    return true;
+}
+fn Digest(data:bytes)->string{
+    const size=data.Len() as int64;const begin=Crypto.Sha256Begin(size);if(!Result.IsOk(begin)){return "";}
+    const id=Result.UnwrapOr(begin,0 as int64);if(id<=0){return "";}
+    const add=Crypto.Sha256Append(id,0 as int64,data);if(!Result.IsOk(add)||Result.UnwrapOr(add,-1 as int64)!=size){Crypto.Sha256Abort(id);return "";}
+    const done=Crypto.Sha256Finish(id);if(!Result.IsOk(done)){Crypto.Sha256Abort(id);return "";}
+    const hash=Result.UnwrapOr(done,"");if(hash.Len()!=64){return "";}return hash;
+}
+// Only explicit caller-owned sandbox leaf, no directory creation, overwrite,
+// or upload. FileSystem is the final atomic destination/ownership authority.
+pub fn ExportAviNew(frames:[bytes],ptsUs:[int64],durationUs:[int64],sequence:[int64],missing:[int64],config:VideoConfig,pcm16:bytes,name:string)->ExportReceipt{
+    if(!ValidAviLeaf(name)){return ExportBad("InvalidLeaf");}
+    if(config.MaxOutputBytes<1||config.MaxOutputBytes>MaxAtomicAviBytes){return ExportBad("AtomicOutputBudget");}
+    const encoded=Encode(frames,ptsUs,durationUs,sequence,missing,config,pcm16);if(!encoded.Ok){return ExportBad(encoded.Error);}
+    const hash=Digest(encoded.Data);if(hash==""){return ExportBad("DigestUnavailable");}
+    const written=FileSystem.write_byte_buf_new_atomic_result(name,encoded.Data);
+    if(!Json.AsBool(Json.Get(written,"ok"))){return ExportBad("OutputRefused:"+Json.AsString(Json.Get(written,"kind")));}
+    return new ExportReceipt{Ok:true,Error:"",FileName:name,Width:encoded.Width,Height:encoded.Height,FrameCount:encoded.FrameCount,AudioFrames:encoded.AudioFrames,ByteCount:encoded.Data.Len(),Sha256:hash};
+}

@@ -1,0 +1,8 @@
+[package]
+name = "blackengine-screen-recording-video"
+version = "0.1.0"
+entry = "src/ScreenVideo.wang"
+
+[dependencies]
+Av = { git = "https://github.com/neko233-com/wang-av", tag = "v0.5.0" }
+WangImage = { git = "https://github.com/neko233-com/wang-image", tag = "v0.3.0" }
