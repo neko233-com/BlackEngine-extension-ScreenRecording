@@ -1,0 +1,9 @@
+[package]
+name = "blackengine-capture-recorder-adapter"
+version = "0.1.0"
+entry = "src/CaptureRecorder.wang"
+
+[dependencies]
+GameRecording = { git = "https://github.com/neko233-com/BlackEngine-extension-ScreenRecording", tag = "v0.2.0" }
+Capture = { git_package = { origin = "https://github.com/neko233-com/BlackEngine", tag = "capture-tap-v0.2.1", subdir = "packages/BlackEngine-RenderGraph/capture-tap" } }
+Graph = { git_package = { origin = "https://github.com/neko233-com/BlackEngine", tag = "rendergraph-v0.1.0", subdir = "packages/BlackEngine-RenderGraph" } }

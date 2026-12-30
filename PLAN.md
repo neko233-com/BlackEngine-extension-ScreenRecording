@@ -10,7 +10,7 @@
 - [x] Root0.2.0 detached random-read without cursor/ack effects; strict and four cases each Source/WBC/native.
 - [x] Exact read-only live armed source and epoch predicates; strict and affected one case × three modes.
 - [x] Separate data-only screenshot export0.2.0; exact real PNG and atomic-new synthetic output, two cases × three modes.
-- [ ] Current 0.2.0 external installed proof and immutable source release, separate from runtime/device claims.
+- [x] Current0.2.0 external installed proof and immutable root/export source releases, separate from runtime/device claims.
 
 ## Phase 2: actual engine integration
 - RenderGraph own named clean/HUD/camera resource before physical slot reuse, fenced capture owner, bounded asynchronous transfer and backpressure. Exact clock origin shared with audio.

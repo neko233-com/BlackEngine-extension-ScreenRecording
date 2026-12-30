@@ -62,5 +62,4 @@ Atomic-new no clobber and invalid-leaf refusal preserved. Raw SHA256: strict
 Source `c6f703f3ff5639b307d2ab6be6bcebdedbb985b48ba6d2707a2b49a53dbdb3bc`,
 WBC `751e396b8b5f6db46c1506401b15292af94f9d604a6ec4b1e342ca53c3b702a6`,
 native `19c63bc2197e3321046fb428d41ce079e2d64a3faf788bc16ea5c81cfe2155ec`.
-External combined root/subpackage exact same immutable ref qualification
-remains separate before stable release.
+External combined root/subpackage exact same immutable ref qualification actual. Actual shared-ref external Linux x64 [52805281939](https://github.com/neko233-com/BlackEngine/actions/runs/52805281939): strict zero376/17, representative 1/1 each Source/WBC/native and caller marker, four v3 rows lock SHA256 `978deebd5ef4b465db57575426fd03cd36d906920a9e3245b07765a0856eaa98`, archive SHA256 `4ceeeff6e96edc1c43dd7aae742de1671066760274533f5bedc596e6fcde5374`. Root and export use same immutable shared v0.2.0 source, component tag export-v0.2.0 readback same. No physical/GPU/OS/codec video scope.

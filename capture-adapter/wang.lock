@@ -1,0 +1,24 @@
+version = 3
+
+[[packages]]
+name = "Capture"
+git = "https://github.com/neko233-com/BlackEngine"
+selector = "tag"
+tag = "capture-tap-v0.2.1"
+subdir = "packages/BlackEngine-RenderGraph/capture-tap"
+commit = "00f076cc78a10e550bf4ba0335fa0a7cd40ab9da"
+
+[[packages]]
+name = "Graph"
+git = "https://github.com/neko233-com/BlackEngine"
+selector = "tag"
+tag = "rendergraph-v0.1.0"
+subdir = "packages/BlackEngine-RenderGraph"
+commit = "bbf0a044d79efae27a9ee8a3a1170c95be8c83d3"
+
+[[packages]]
+name = "GameRecording"
+git = "https://github.com/neko233-com/BlackEngine-extension-ScreenRecording"
+selector = "tag"
+tag = "v0.2.0"
+commit = "29d35989d37a739c61eef687874e1cda41762fd8"

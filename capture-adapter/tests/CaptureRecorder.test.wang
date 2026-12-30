@@ -1,0 +1,40 @@
+import Capture;
+import Graph;
+import GameRecording;
+import "../src/CaptureRecorder.wang" as Adapter;
+@Version("1")
+fn Plan()->Graph.Plan{
+    const g=Graph.New();Assert(g.Target("scene","rgba8",2,2));Assert(g.Pass("draw",false));Assert(g.Write("draw","scene"));Assert(Capture.AddCaptureCopy(g,"capture","scene"));return Graph.Compile(g,1024);
+}
+@Test fn ActualLeaseCopyBeforeCallerRelease(){
+    const p=Plan();const tap=Capture.Resolve(p,17,3,Capture.SceneFeed,"capture","scene",64,128);Assert(tap.Ok&&tap.Stride==64);
+    const s=Capture.Open(p,tap,5,1000000,30000,1001,2,256);AssertEq(s.State(),1);
+    const r=GameRecording.Create(2,128,1,8,false,264);Assert(r.Ready&&r.Arm(5,3,1000000,GameRecording.CleanFeed,"Game/Scene"));
+    const reserved=s.Reserve(tap,5,1000005);Assert(reserved.Ok&&reserved.PtsUs==0&&reserved.DurationUs==33366);
+    const pixels=Bytes.New(128);pixels[0]=10;pixels[1]=20;pixels[2]=30;pixels[3]=40;pixels[64]=50;pixels[65]=60;pixels[66]=70;pixels[67]=80;
+    Assert(!Adapter.Submit(s,reserved,r,17,"Game/Scene",1000000,pixels).Ok);
+    Assert(s.Submitted(reserved,10));Assert(s.Terminal(reserved,10,true,128));const lease=s.Acquire(17,5);Assert(lease.Ok&&s.ValidateLease(lease));
+    Assert(!Adapter.Submit(s,lease,r,18,"Game/Scene",1000000,pixels).Ok);Assert(!Adapter.Submit(s,lease,r,17,"Game/HUD",1000000,pixels).Ok);
+    Assert(!Adapter.Submit(s,lease,r,17,"Game/Scene",999999,pixels).Ok);Assert(!Adapter.Submit(s,lease,r,17,"Game/Scene",1000000,pixels.Slice(0,127)).Ok);
+    const otherClock=GameRecording.Create(2,128,1,8,false,264);Assert(otherClock.Ready&&otherClock.Arm(5,3,1000001,GameRecording.CleanFeed,"Game/Scene"));
+    // The wrong epoch is within this frame's cadence interval; exact shared
+    // CaptureTap clock authority must refuse nonetheless.
+    Assert(!Adapter.Submit(s,lease,otherClock,17,"Game/Scene",1000001,pixels).Ok);AssertEq(otherClock.Retained(GameRecording.Video),0);Assert(otherClock.Stop(5));
+    AssertEq(r.Retained(GameRecording.Video),0);Assert(s.ValidateLease(lease));
+    const copied=Adapter.Submit(s,lease,r,17,"Game/Scene",1000000,pixels);Assert(copied.Ok&&copied.Sequence==1&&!copied.DroppedOldest&&copied.MissingSequence==0);Assert(s.ValidateLease(lease));
+    Assert(!Adapter.Submit(s,lease,r,17,"Game/Scene",1000000,pixels).Ok);Assert(s.ValidateLease(lease));pixels[0]=255;pixels[64]=255;
+    Assert(s.Release(lease));Assert(!s.ValidateLease(lease));Assert(!Adapter.Submit(s,lease,r,17,"Game/Scene",1000000,pixels).Ok);
+    const shot=r.Screenshot(5,0,0,1,2);Assert(shot.Ok&&shot.EpochCaptureUs==1000000&&shot.CaptureUs==5&&shot.PtsUs==0&&shot.DurationUs==33366);AssertEq(Crypto.HexEncode(shot.Data),"0a141e28323c4650");
+    AssertEq(r.Retained(GameRecording.Video),1);Assert(s.Stop(17,5));Assert(s.Close(17,5));Assert(r.Stop(5));
+}
+@Test fn RejectOverlayAndMismatchedArmedFeed(){
+    const p=Plan();const tap=Capture.Resolve(p,17,3,Capture.OverlayFeed,"capture","scene",64,128);Assert(tap.Ok);
+    const s=Capture.Open(p,tap,5,1000000,30,1,2,256);AssertEq(s.State(),1);
+    const r=GameRecording.Create(2,128,1,8,false,264);Assert(r.Ready&&r.Arm(5,3,1000000,GameRecording.CameraFeed,"Game/Overlay"));
+    const f=s.Reserve(tap,5,1000000);Assert(s.Submitted(f,10));Assert(s.Terminal(f,10,true,128));const lease=s.Acquire(17,5);
+    Assert(!Adapter.Submit(s,lease,r,17,"Game/Overlay",1000000,Bytes.New(128)).Ok);AssertEq(r.Retained(GameRecording.Video),0);Assert(s.ValidateLease(lease));Assert(s.Release(lease));Assert(r.Stop(5));
+    const hudTap=Capture.Resolve(p,17,4,Capture.HudFeed,"capture","scene",64,128);const hud=Capture.Open(p,hudTap,6,2000000,30,1,2,256);AssertEq(hud.State(),1);
+    Assert(r.Arm(6,4,2000000,GameRecording.CleanFeed,"Game/Hud"));const h=hud.Reserve(hudTap,6,2000000);Assert(hud.Submitted(h,20)&&hud.Terminal(h,20,true,128));const live=hud.Acquire(17,6);
+    Assert(!Adapter.Submit(hud,live,r,17,"Game/Hud",2000000,Bytes.New(128)).Ok);AssertEq(r.Retained(GameRecording.Video),0);Assert(r.Stop(6));
+    const target=GameRecording.Create(1,128,1,8,false,136);Assert(target.Ready&&target.Arm(6,4,2000000,GameRecording.HudFeed,"Game/Hud"));Assert(Adapter.Submit(hud,live,target,17,"Game/Hud",2000000,Bytes.New(128)).Ok);Assert(hud.ValidateLease(live));Assert(hud.Release(live));Assert(target.Stop(6));
+}

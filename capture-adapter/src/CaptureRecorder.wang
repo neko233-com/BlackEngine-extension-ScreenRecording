@@ -1,0 +1,40 @@
+// Explicit synchronous own-game lease to recorder adapter.
+// Source owner retains exact provider staging bytes until this call returns.
+import Capture;
+import GameRecording;
+@Version("1")
+const MaxSigned:int64=9223372036854775807;
+pub class CopyReceipt{
+    readonly Ok:bool;readonly Error:string;readonly Sequence:int64;
+    readonly DroppedOldest:bool;readonly MissingSequence:int64;
+}
+fn Bad(error:string)->CopyReceipt{return new CopyReceipt{Ok:false,Error:error,Sequence:0,DroppedOldest:false,MissingSequence:0};}
+// Caller must choose unique owner/source generation and a shared explicit
+// CaptureTap StartUs / GameRecording EpochCaptureUs. CaptureTap validates
+// the exact live lease and owns its state; supplied bytes remain provider
+// custody, not authenticated physical GPU pixels by this pure adapter.
+// No lease release on success or refusal: caller releases explicitly after
+// receipt, and can decide retry/drop on rejection. No retained borrowed data.
+pub fn Submit(session:Capture.Session,frame:Capture.Frame,record:GameRecording.Recorder,expectedOwner:int64,sourceId:string,epochUs:int64,payload:bytes)->CopyReceipt{
+    if(expectedOwner<=0||frame.Owner!=expectedOwner||!session.ValidateLease(frame)){return Bad("Lease");}
+    // Overlay feed is not necessarily camera. Initial mapping is explicit
+    // Scene->clean and HUD->HUD only; do not reinterpret numeric enum3.
+    var feed:int32=0;
+    if(frame.FeedKind==Capture.SceneFeed){feed=GameRecording.CleanFeed;}
+    else if(frame.FeedKind==Capture.HudFeed){feed=GameRecording.HudFeed;}
+    else{return Bad("Feed");}
+    if(!session.MatchesClock(frame.SessionGeneration,epochUs)||!record.MatchesArmedSource(frame.SessionGeneration,frame.SourceGeneration,feed,sourceId)||!record.MatchesArmedClock(frame.SessionGeneration,epochUs)){return Bad("StaleSourceOrClock");}
+    if(epochUs<0||frame.CaptureUs<epochUs||frame.PtsUs<0||frame.DurationUs<=0||frame.DurationUs>1000000||frame.PtsUs>MaxSigned-frame.DurationUs){return Bad("Clock");}
+    const relative=frame.CaptureUs-epochUs;
+    // Floor rational cadence boundary may include rounded end at integer us.
+    // Exact live lease and caller shared clock are still required.
+    if(relative<frame.PtsUs||relative>frame.PtsUs+frame.DurationUs){return Bad("Cadence");}
+    const w=frame.Width;const h=frame.Height;const stride=frame.Stride;
+    if(w<1||h<1||w>8192||h>8192||(w as int64)*(h as int64)>4194304||stride<w*4||stride>GameRecording.MaxFrameBytes||
+        (stride as int64)*(h as int64)!=frame.ByteCount||frame.ByteCount>GameRecording.MaxFrameBytes||frame.ByteCount!=(payload.Len() as int64)){return Bad("FrameFormat");}
+    // Actual recorder copies all validated bytes into its fixed owner ring
+    // before returning; never retain or release provider staging here.
+    const receipt=record.SubmitVideo(frame.SessionGeneration,frame.SourceGeneration,frame.Sequence,relative,frame.PtsUs,frame.DurationUs,w,h,stride,payload);
+    if(!receipt.Ok){return Bad(receipt.Error);}
+    return new CopyReceipt{Ok:true,Error:"",Sequence:frame.Sequence,DroppedOldest:receipt.DroppedOldest,MissingSequence:receipt.MissingSequence};
+}
