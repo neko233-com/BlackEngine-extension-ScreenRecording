@@ -1,0 +1,68 @@
+// Bounded own-game highlight recipe, pure media/manifest or explicit local manifest only.
+import GameRecording;
+import Segment;
+import Video;
+import Utf8;
+import FileSystem;
+@Version("1")
+pub const Landscape:int32=1;
+pub const Portrait:int32=2;
+pub class Recipe{
+    readonly SessionGeneration:int64;readonly SourceGeneration:int64;readonly SourceId:string;readonly EpochCaptureUs:int64;readonly FeedKind:int32;
+    readonly Orientation:int32;readonly Title:string;readonly Subtitle:string;readonly MediaLeaf:string;
+}
+pub class HighlightReceipt{
+    readonly Ok:bool;readonly Error:string;readonly Media:bytes;readonly Manifest:bytes;readonly MediaSha256:string;readonly ManifestSha256:string;
+    readonly ManifestLeaf:string;readonly SourceStartUs:int64;readonly SourceEndUs:int64;readonly OutputDurationUs:int64;
+}
+fn Bad(error:string)->HighlightReceipt{return new HighlightReceipt{Ok:false,Error:error,Media:Bytes.New(0),Manifest:Bytes.New(0),MediaSha256:"",ManifestSha256:"",ManifestLeaf:"",SourceStartUs:0,SourceEndUs:0,OutputDurationUs:0};}
+fn ValidText(value:string,min:int32,max:int32,newline:bool)->bool{
+    const raw=value.AsBytes();if(raw.Len()<min||raw.Len()>max||Utf8.first_error(raw)>=0){return false;}
+    for ch in raw{if((ch<32&&!(newline&&ch==10))||ch==127){return false;}}
+    return true;
+}
+pub fn DigestAtomicMedia(data:bytes)->string{
+    const size=data.Len() as int64;if(size<0||size>8388608){return "";}const begin=Crypto.Sha256Begin(size);if(!Result.IsOk(begin)){return "";}
+    const id=Result.UnwrapOr(begin,0 as int64);if(id<=0){return "";}
+    var at:int32=0;while(at<data.Len()){
+        var count=data.Len()-at;if(count>1048576){count=1048576;}
+        const next=at+count;const chunk=data.Slice(at,next);if(chunk.Len()!=count){Crypto.Sha256Abort(id);return "";}
+        const add=Crypto.Sha256Append(id,at as int64,chunk);if(!Result.IsOk(add)||Result.UnwrapOr(add,-1 as int64)!=(next as int64)){Crypto.Sha256Abort(id);return "";}at=next;
+    }
+    const done=Crypto.Sha256Finish(id);if(!Result.IsOk(done)){Crypto.Sha256Abort(id);return "";}
+    const hash=Result.UnwrapOr(done,"");if(hash.Len()!=64){return "";}return hash;
+}
+fn FeedName(feed:int32)->string{if(feed==GameRecording.CleanFeed){return "clean";}if(feed==GameRecording.HudFeed){return "hud";}if(feed==GameRecording.CameraFeed){return "camera";}return "";}
+fn OrientationName(value:int32)->string{if(value==Landscape){return "landscape";}if(value==Portrait){return "portrait";}return "";}
+// Explicit leaf names are portable and bounded; reuse the exact video leaf contract.
+pub fn ValidManifestLeaf(name:string)->bool{
+    if(name.Len()<6||name.Len()>96||name.Substr(name.Len()-5,5)!=".json"){return false;}
+    return Video.ValidAviLeaf(name.Substr(0,name.Len()-5)+".avi");
+}
+// Metadata is a declaration of the already-selected feed and crop, never a
+// request to capture desktop or composite missing HUD/camera or burn captions.
+pub fn Prepare(clip:GameRecording.Clip,c:Segment.SegmentConfig,r:Recipe)->HighlightReceipt{
+    const feed=FeedName(r.FeedKind);const orientation=OrientationName(r.Orientation);
+    if(!clip.Ok||clip.SessionGeneration!=r.SessionGeneration||clip.SourceGeneration!=r.SourceGeneration||clip.SourceId!=r.SourceId||clip.EpochCaptureUs!=r.EpochCaptureUs||clip.FeedKind!=r.FeedKind||feed==""||r.SessionGeneration<1||r.SourceGeneration<1||r.EpochCaptureUs<0||!ValidText(r.SourceId,1,128,false)){return Bad("SourceIdentity");}
+    if(orientation==""||c.CropWidth<1||c.CropHeight<1||(r.Orientation==Landscape&&c.CropWidth<=c.CropHeight)||(r.Orientation==Portrait&&c.CropWidth>=c.CropHeight)){return Bad("Orientation");}
+    if(!ValidText(r.Title,1,160,false)||!ValidText(r.Subtitle,0,2048,true)||!Video.ValidAviLeaf(r.MediaLeaf)){return Bad("Metadata");}
+    if(c.MaxOutputBytes<1||c.MaxOutputBytes>Video.MaxAtomicAviBytes){return Bad("MediaBudget");}
+    const segment=Segment.EncodeSegment(clip,c);if(!segment.Ok){return Bad(segment.Error);}
+    const mediaSha=DigestAtomicMedia(segment.Data);if(mediaSha==""){return Bad("DigestUnavailable");}
+    const doc=Json.Object();Json.Put(doc,"schema",Json.FromString("blackengine.highlight/1"));Json.Put(doc,"sessionGeneration",Json.FromString(ToString(r.SessionGeneration)));Json.Put(doc,"sourceGeneration",Json.FromString(ToString(r.SourceGeneration)));Json.Put(doc,"sourceId",Json.FromString(r.SourceId));Json.Put(doc,"epochCaptureUs",Json.FromString(ToString(r.EpochCaptureUs)));Json.Put(doc,"feed",Json.FromString(feed));
+    Json.Put(doc,"orientation",Json.FromString(orientation));Json.Put(doc,"title",Json.FromString(r.Title));Json.Put(doc,"subtitle",Json.FromString(r.Subtitle));Json.Put(doc,"captionMode",Json.FromString("metadata-only"));
+    Json.Put(doc,"firstSequence",Json.FromString(ToString(segment.FirstSequence)));Json.Put(doc,"frameCount",Json.FromI64(segment.FrameCount as int64));Json.Put(doc,"sourceStartUs",Json.FromString(ToString(segment.SourceStartUs)));Json.Put(doc,"sourceEndUs",Json.FromString(ToString(segment.SourceEndUs)));Json.Put(doc,"outputDurationUs",Json.FromString(ToString(segment.OutputDurationUs)));
+    Json.Put(doc,"fpsNumerator",Json.FromI64(c.FpsNumerator as int64));Json.Put(doc,"fpsDenominator",Json.FromI64(c.FpsDenominator as int64));Json.Put(doc,"cropX",Json.FromI64(c.CropX as int64));Json.Put(doc,"cropY",Json.FromI64(c.CropY as int64));Json.Put(doc,"width",Json.FromI64(c.CropWidth as int64));Json.Put(doc,"height",Json.FromI64(c.CropHeight as int64));
+    Json.Put(doc,"audioMode",Json.FromI64(c.AudioMode as int64));Json.Put(doc,"audioChannels",Json.FromI64(c.AudioChannels as int64));Json.Put(doc,"sourceAudioStartFrame",Json.FromString(ToString(segment.SourceAudioStartFrame)));Json.Put(doc,"sourceAudioEndFrame",Json.FromString(ToString(segment.SourceAudioEndFrame)));Json.Put(doc,"encodedAudioFrames",Json.FromString(ToString(segment.EncodedAudioFrames)));Json.Put(doc,"tailTrimFrames",Json.FromString(ToString(segment.TailTrimFrames)));
+    Json.Put(doc,"mediaLeaf",Json.FromString(r.MediaLeaf));Json.Put(doc,"mediaBytes",Json.FromI64(segment.Data.Len() as int64));Json.Put(doc,"mediaSha256",Json.FromString(mediaSha));Json.Put(doc,"mediaState",Json.FromString("detached-not-published"));
+    const manifest=Json.Stringify(doc).AsBytes();if(manifest.Len()<1||manifest.Len()>16384){return Bad("ManifestBudget");}const manifestSha=DigestAtomicMedia(manifest);if(manifestSha==""){return Bad("DigestUnavailable");}
+    return new HighlightReceipt{Ok:true,Error:"",Media:segment.Data,Manifest:manifest,MediaSha256:mediaSha,ManifestSha256:manifestSha,ManifestLeaf:"",SourceStartUs:segment.SourceStartUs,SourceEndUs:segment.SourceEndUs,OutputDurationUs:segment.OutputDurationUs};
+}
+// Writes ONLY the manifest to a caller-owned sandbox, not the declared AVI.
+// The detached media is returned for separate explicit caller publication.
+pub fn SaveManifestNew(clip:GameRecording.Clip,c:Segment.SegmentConfig,r:Recipe,leaf:string)->HighlightReceipt{
+    if(!ValidManifestLeaf(leaf)){return Bad("InvalidLeaf");}
+    const prepared=Prepare(clip,c,r);if(!prepared.Ok){return prepared;}
+    const written=FileSystem.write_byte_buf_new_atomic_result(leaf,prepared.Manifest);if(!Json.AsBool(Json.Get(written,"ok"))){return Bad("OutputRefused:"+Json.AsString(Json.Get(written,"kind")));}
+    return new HighlightReceipt{Ok:true,Error:"",Media:prepared.Media,Manifest:prepared.Manifest,MediaSha256:prepared.MediaSha256,ManifestSha256:prepared.ManifestSha256,ManifestLeaf:leaf,SourceStartUs:prepared.SourceStartUs,SourceEndUs:prepared.SourceEndUs,OutputDurationUs:prepared.OutputDurationUs};
+}

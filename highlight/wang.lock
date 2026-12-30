@@ -1,0 +1,59 @@
+version = 3
+
+[[packages]]
+name = "GameRecording"
+git = "https://github.com/neko233-com/BlackEngine-extension-ScreenRecording"
+selector = "tag"
+tag = "v0.2.0"
+commit = "29d35989d37a739c61eef687874e1cda41762fd8"
+
+[[packages]]
+name = "Segment"
+git = "https://github.com/neko233-com/BlackEngine-extension-ScreenRecording"
+selector = "tag"
+tag = "clip-export-v0.1.0"
+subdir = "clip-export"
+commit = "dacfe37a0836043d6e396283f9a6af861ca98aad"
+
+[[packages]]
+name = "Audio"
+git = "https://github.com/neko233-com/wang-audio"
+selector = "tag"
+tag = "v0.7.0"
+commit = "cb66f75b23b5c182a82de267ba1d7a4ccaaabc2d"
+
+[[packages]]
+name = "ByteCodec"
+git = "https://github.com/neko233-com/wang-bytes"
+selector = "branch"
+tag = "main"
+commit = "e5fda831df8bcdfb8f518cdf58fb2223ad042fce"
+
+[[packages]]
+name = "Video"
+git = "https://github.com/neko233-com/BlackEngine-extension-ScreenRecording"
+selector = "tag"
+tag = "video-v0.1.0"
+subdir = "video"
+commit = "466f6117e8ff313fb4045e2a061973866ee324b1"
+
+[[packages]]
+name = "Av"
+git = "https://github.com/neko233-com/wang-av"
+selector = "tag"
+tag = "v0.5.0"
+commit = "b4ac7ef707a6b0d207f99723d2263844a941a1b1"
+
+[[packages]]
+name = "WangJson"
+git = "https://github.com/neko233-com/wang-json"
+selector = "branch"
+tag = "main"
+commit = "773cb30ac82968053c8108b3193bffce6f522b84"
+
+[[packages]]
+name = "WangImage"
+git = "https://github.com/neko233-com/wang-image"
+selector = "tag"
+tag = "v0.3.0"
+commit = "978f85ecee029534fbc6a439889ff5a9a31a6683"

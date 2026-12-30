@@ -41,3 +41,7 @@ fn Frames()->[bytes]{
     const again=Video.ExportAviNew(changed,[0 as int64,33366],[33366 as int64,33367],[7 as int64,8],[0 as int64,0],config,Bytes.New(0),"local-export.avi");Assert(!again.Ok&&again.Error!="");
     const actual=FileSystem.read_byte_buf("local-export.avi");AssertEq(actual.Len(),good.ByteCount);AssertEq(Crypto.Sha256Hex(Crypto.HexEncode(actual)),good.Sha256);
 }
+
+@Test fn DigestAcrossOfficialWindow(){
+ const data=Bytes.New(1048579);data[1048576]=97;data[1048577]=98;data[1048578]=99;AssertEq(Video.DigestAtomicMedia(data),"3b6404689f6fb3b40515a0385428aa00378bf8008a3ba2ba2ea03a2209fc80b7");AssertEq(Video.DigestAtomicMedia(Bytes.New(0)),"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+}

@@ -1,0 +1,29 @@
+import GameRecording;
+import Segment;
+import Video;
+import FileSystem;
+import "../src/Highlight.wang" as Highlight;
+fn Clip(feed:int32)->GameRecording.Clip{
+ const r=GameRecording.Create(2,24,1,4,false,52);Assert(r.Ready&&r.Arm(3,4,1000000,feed,"Game/Fixture"));
+ const a=Crypto.HexDecodeBytes("010203ff112233ff445566ff778899ff99aa11ff123456ff");Assert(r.SubmitVideo(3,4,1,0,0,50000,3,2,12,a).Ok);return r.Snapshot(3,0,50000,1,24,"fixture");
+}
+fn Config(portrait:bool)->Segment.SegmentConfig{
+ var w=3;var h=2;if(portrait){w=1;h=2;}
+ return new Segment.SegmentConfig{FirstSequence:1,FrameCount:1,Width:3,Height:2,Stride:12,CropX:0,CropY:0,CropWidth:w,CropHeight:h,FpsNumerator:20,FpsDenominator:1,Quality:90,MatteRgb:0,MaxRawBytes:1024,MaxJpegBytes:4096,MaxOutputBytes:8192,MaxMcusPerFrame:1,AudioMode:Video.VideoOnly,AudioChannels:0,AllowFractionalTailTrim:false};
+}
+fn Recipe(feed:int32,orientation:int32,title:string,subtitle:string,media:string)->Highlight.Recipe{
+ return new Highlight.Recipe{SessionGeneration:3,SourceGeneration:4,SourceId:"Game/Fixture",EpochCaptureUs:1000000,FeedKind:feed,Orientation:orientation,Title:title,Subtitle:subtitle,MediaLeaf:media};
+}
+@Test fn PortraitLandscapeMetadataAndAtomicManifest(){
+ const clip=Clip(GameRecording.CleanFeed);const c=Config(true);const r=Recipe(GameRecording.CleanFeed,Highlight.Portrait,"精彩\"瞬间","第一行\nSecond line","highlight.avi");const prep=Highlight.Prepare(clip,c,r);Assert(prep.Ok&&prep.ManifestLeaf==""&&prep.OutputDurationUs==50000&&prep.SourceStartUs==0&&prep.SourceEndUs==50000);AssertEq(clip.Remaining(),1);Assert(!FileSystem.exists("highlight.avi"));
+ const doc=Json.Parse(prep.Manifest.AsString());AssertEq(Json.AsString(Json.Get(doc,"schema")),"blackengine.highlight/1");AssertEq(Json.AsString(Json.Get(doc,"title")),r.Title);AssertEq(Json.AsString(Json.Get(doc,"subtitle")),r.Subtitle);AssertEq(Json.AsString(Json.Get(doc,"feed")),"clean");AssertEq(Json.AsString(Json.Get(doc,"orientation")),"portrait");AssertEq(Json.AsString(Json.Get(doc,"outputDurationUs")),"50000");AssertEq(Json.AsString(Json.Get(doc,"mediaSha256")),prep.MediaSha256);AssertEq(Json.AsString(Json.Get(doc,"mediaState")),"detached-not-published");AssertEq(Crypto.Sha256Hex(Crypto.HexEncode(prep.Media)),prep.MediaSha256);AssertEq(Crypto.Sha256Hex(Crypto.HexEncode(prep.Manifest)),prep.ManifestSha256);
+ const saved=Highlight.SaveManifestNew(clip,c,r,"highlight.json");Assert(saved.Ok&&saved.ManifestLeaf=="highlight.json");AssertEq(Crypto.HexEncode(FileSystem.read_byte_buf("highlight.json")),Crypto.HexEncode(prep.Manifest));const other=Recipe(GameRecording.CleanFeed,Highlight.Portrait,"other","","highlight.avi");Assert(!Highlight.SaveManifestNew(clip,c,other,"highlight.json").Ok);AssertEq(Crypto.HexEncode(FileSystem.read_byte_buf("highlight.json")),Crypto.HexEncode(prep.Manifest));Assert(!FileSystem.exists("highlight.avi"));AssertEq(clip.Remaining(),1);
+ const hud=Clip(GameRecording.HudFeed);const landscape=Highlight.Prepare(hud,Config(false),Recipe(GameRecording.HudFeed,Highlight.Landscape,"HUD","","hud.avi"));Assert(landscape.Ok);const parsed=Json.Parse(landscape.Manifest.AsString());AssertEq(Json.AsString(Json.Get(parsed,"feed")),"hud");AssertEq(Json.AsString(Json.Get(parsed,"orientation")),"landscape");
+}
+@Test fn RefuseMismatchedFeedCaptionAndLeaf(){
+ const clip=Clip(GameRecording.CameraFeed);const c=Config(true);Assert(Highlight.Prepare(clip,c,Recipe(GameRecording.CameraFeed,Highlight.Portrait,"Camera","","camera.avi")).Ok);Assert(!Highlight.Prepare(clip,c,Recipe(GameRecording.HudFeed,Highlight.Portrait,"HUD","","camera.avi")).Ok);Assert(!Highlight.Prepare(clip,c,Recipe(GameRecording.CameraFeed,Highlight.Landscape,"wrong ratio","","camera.avi")).Ok);Assert(!Highlight.Prepare(clip,c,Recipe(GameRecording.CameraFeed,Highlight.Portrait,"bad\nline","","camera.avi")).Ok);Assert(!Highlight.ValidManifestLeaf("../escape.json")&&!Highlight.ValidManifestLeaf("CON.json")&&!Highlight.ValidManifestLeaf("foo.JSON"));Assert(!Highlight.SaveManifestNew(clip,c,Recipe(GameRecording.CameraFeed,Highlight.Portrait,"Camera","","camera.avi"),"../escape.json").Ok);AssertEq(clip.Remaining(),1);clip.Cancel();Assert(!Highlight.Prepare(clip,c,Recipe(GameRecording.CameraFeed,Highlight.Portrait,"Camera","","camera.avi")).Ok);
+}
+
+@Test fn DigestAcrossOfficialWindow(){
+ const data=Bytes.New(1048579);data[1048576]=97;data[1048577]=98;data[1048578]=99;AssertEq(Highlight.DigestAtomicMedia(data),"3b6404689f6fb3b40515a0385428aa00378bf8008a3ba2ba2ea03a2209fc80b7");AssertEq(Highlight.DigestAtomicMedia(Bytes.New(0)),"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+}

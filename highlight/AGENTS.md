@@ -1,0 +1,2 @@
+# Highlight recipe
+Use exact Wang1.0.11, engine>=0.5.0 and real immutable locks for Segment/root/Video. Keep feed, source and epoch explicit; no desktop capture, implicit mix, caption burn-in, auto save/upload or hidden fallback. Use owned small fixtures; exact typed digest append ≤1MiB and total cap ≤8MiB. File publication only explicit new-only manifest leaf; detached AVI not a published artifact.

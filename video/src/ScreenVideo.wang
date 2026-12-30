@@ -98,10 +98,14 @@ pub fn ValidAviLeaf(name:string)->bool{
     if(upper.Len()==4&&(upper.Substr(0,3)=="COM"||upper.Substr(0,3)=="LPT")&&"123456789".Contains(upper.Substr(3,1))){return false;}
     return true;
 }
-fn Digest(data:bytes)->string{
-    const size=data.Len() as int64;const begin=Crypto.Sha256Begin(size);if(!Result.IsOk(begin)){return "";}
+pub fn DigestAtomicMedia(data:bytes)->string{
+    const size=data.Len() as int64;if(size<0||size>8388608){return "";}const begin=Crypto.Sha256Begin(size);if(!Result.IsOk(begin)){return "";}
     const id=Result.UnwrapOr(begin,0 as int64);if(id<=0){return "";}
-    const add=Crypto.Sha256Append(id,0 as int64,data);if(!Result.IsOk(add)||Result.UnwrapOr(add,-1 as int64)!=size){Crypto.Sha256Abort(id);return "";}
+    var at:int32=0;while(at<data.Len()){
+        var count=data.Len()-at;if(count>1048576){count=1048576;}
+        const next=at+count;const chunk=data.Slice(at,next);if(chunk.Len()!=count){Crypto.Sha256Abort(id);return "";}
+        const add=Crypto.Sha256Append(id,at as int64,chunk);if(!Result.IsOk(add)||Result.UnwrapOr(add,-1 as int64)!=(next as int64)){Crypto.Sha256Abort(id);return "";}at=next;
+    }
     const done=Crypto.Sha256Finish(id);if(!Result.IsOk(done)){Crypto.Sha256Abort(id);return "";}
     const hash=Result.UnwrapOr(done,"");if(hash.Len()!=64){return "";}return hash;
 }
@@ -111,7 +115,7 @@ pub fn ExportAviNew(frames:[bytes],ptsUs:[int64],durationUs:[int64],sequence:[in
     if(!ValidAviLeaf(name)){return ExportBad("InvalidLeaf");}
     if(config.MaxOutputBytes<1||config.MaxOutputBytes>MaxAtomicAviBytes){return ExportBad("AtomicOutputBudget");}
     const encoded=Encode(frames,ptsUs,durationUs,sequence,missing,config,pcm16);if(!encoded.Ok){return ExportBad(encoded.Error);}
-    const hash=Digest(encoded.Data);if(hash==""){return ExportBad("DigestUnavailable");}
+    const hash=DigestAtomicMedia(encoded.Data);if(hash==""){return ExportBad("DigestUnavailable");}
     const written=FileSystem.write_byte_buf_new_atomic_result(name,encoded.Data);
     if(!Json.AsBool(Json.Get(written,"ok"))){return ExportBad("OutputRefused:"+Json.AsString(Json.Get(written,"kind")));}
     return new ExportReceipt{Ok:true,Error:"",FileName:name,Width:encoded.Width,Height:encoded.Height,FrameCount:encoded.FrameCount,AudioFrames:encoded.AudioFrames,ByteCount:encoded.Data.Len(),Sha256:hash};
