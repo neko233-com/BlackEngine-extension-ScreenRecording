@@ -1,0 +1,11 @@
+[package]
+name = "blackengine-game-av-timeline"
+version = "0.1.0"
+entry = "src/AvTimeline.wang"
+
+[dependencies]
+GameRecording = { git = "https://github.com/neko233-com/BlackEngine-extension-ScreenRecording", tag = "v0.2.0" }
+Av = { git = "https://github.com/neko233-com/wang-av", tag = "v0.7.0" }
+Streaming = { git_package = { origin = "https://github.com/neko233-com/wang-av", tag = "streaming-v0.3.0", subdir = "streaming" } }
+
+Audio = { git = "https://github.com/neko233-com/wang-audio", tag = "v0.9.0" }

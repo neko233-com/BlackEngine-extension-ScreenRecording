@@ -1,0 +1,82 @@
+// Explicit own-game VP8 + caller-supplied preencoded Opus timeline only.
+import GameRecording;
+import Av;
+import Audio;
+import Streaming;
+@Version("1")
+const MaxUs:int64=86400000000;
+const MaxFrames:int64=4147200000;
+const MaxI64:int64=9223372036854775807;
+pub const Accepted:int32=1;
+pub const Pressure:int32=0;
+pub const Refused:int32= -1;
+pub class Config{
+ readonly SelectedPreencodedOpus:bool;readonly SessionGeneration:int64;readonly SourceGeneration:int64;readonly SourceId:string;readonly FeedKind:int32;readonly EpochCaptureUs:int64;readonly QueueEpoch:int64;
+ readonly Width:int32;readonly Height:int32;readonly QIndex:int32;readonly MatteRgb:int32;readonly MaxPixels:int64;readonly AudioChannels:int32;readonly QueueSlots:int32;readonly QueueBytes:int32;readonly MaxPacketBytes:int32;
+}
+pub class Admission{
+ readonly Code:int32;readonly Error:string;readonly Track:int32;readonly SourceSequence:int64;readonly QueueSequence:int64;readonly Discontinuity:bool;
+}
+fn Reply(code:int32,error:string,track:int32,source:int64,seq:int64,disc:bool)->Admission{return new Admission{Code:code,Error:error,Track:track,SourceSequence:source,QueueSequence:seq,Discontinuity:disc};}
+pub class Owner{
+ readonly Ready:bool;readonly SessionGeneration:int64;readonly SourceGeneration:int64;readonly SourceId:string;readonly FeedKind:int32;readonly EpochCaptureUs:int64;readonly QueueEpoch:int64;readonly Width:int32;readonly Height:int32;readonly AudioChannels:int32;
+ private Active:bool;private Completed:bool;private Queue:Streaming.LiveQueueHandle;private Slots:int32;private MaxPacketBytes:int32;private QIndex:int32;private MatteRgb:int32;private MaxPixels:int64;
+ private NextSequence:int64;private LeaseSequence:int64;private LastPosition:int64;private LastKind:int32;
+ private VideoSequence:int64;private VideoCapture:int64;private VideoEnd:int64;private AudioSequence:int64;private AudioCapture:int64;private AudioEnd:int64;private Gaps:int64;
+ pub fn Count()->int32{return self.Queue.Count();}
+ pub fn GapPackets()->int64{return self.Gaps;}
+ pub fn IsActive()->bool{return self.Ready&&self.Active;}
+ pub fn Finished()->bool{return self.Completed;}
+ fn Match(r:GameRecording.Recorder)->bool{return self.IsActive()&&r.MatchesArmedSource(self.SessionGeneration,self.SourceGeneration,self.FeedKind,self.SourceId)&&r.MatchesArmedClock(self.SessionGeneration,self.EpochCaptureUs);}
+ fn Identity(p:GameRecording.Packet)->bool{return p.Ok&&p.SessionGeneration==self.SessionGeneration&&p.SourceGeneration==self.SourceGeneration&&p.SourceId==self.SourceId&&p.FeedKind==self.FeedKind&&p.EpochCaptureUs==self.EpochCaptureUs&&p.Sequence>0&&p.Sequence<MaxI64&&p.CaptureUs>=0&&p.CaptureUs<=MaxUs&&p.MissingSequence>=0&&self.NextSequence<MaxI64;}
+ // 48 common units per us; 1000 per audio frame. Cap24h bounds products.
+ fn Ordered(position:int64,kind:int32)->bool{return position>self.LastPosition||position==self.LastPosition&&kind>self.LastKind;}
+ fn Rejected(p:GameRecording.Packet,error:string)->Admission{return Reply(Refused,error,p.Track,p.Sequence,0,false);}
+ fn Admit(p:GameRecording.Packet,position:int64,pts:int64,duration:int64,disc:bool,gap:bool,data:bytes)->Admission{
+  if(gap&&self.Gaps==MaxI64){return self.Rejected(p,"GapCounter");}
+  const seq=self.NextSequence;const kind=p.Track;const result=self.Queue.Offer(self.QueueEpoch,seq,kind,p.CaptureUs,pts,pts,duration,kind==GameRecording.Video,disc,data);
+  // Pressure leaves both the queue and every timeline cursor unchanged.
+  if(result==0){return Reply(Pressure,"QueuePressure",kind,p.Sequence,0,false);}if(result!=1){return self.Rejected(p,"QueueRefused:"+ToString(result));}
+  self.NextSequence+=1;self.LastPosition=position;self.LastKind=kind;if(gap){self.Gaps+=1;}
+  if(kind==GameRecording.Video){self.VideoSequence=p.Sequence;self.VideoCapture=p.CaptureUs;self.VideoEnd=pts+duration;}
+  else{self.AudioSequence=p.Sequence;self.AudioCapture=p.CaptureUs;self.AudioEnd=pts+duration;}
+  return Reply(Accepted,"",kind,p.Sequence,seq,disc);
+ }
+ pub fn OfferVideo(r:GameRecording.Recorder,p:GameRecording.Packet)->Admission{
+  if(!self.Match(r)){self.Cancel();return self.Rejected(p,"StaleSource");}
+  if(!self.Identity(p)||p.Track!=GameRecording.Video){return self.Rejected(p,"PacketIdentity");}
+  if(p.Width!=self.Width||p.Height!=self.Height||p.Stride!=self.Width*4||p.Data.Len()!=self.Width*self.Height*4){return self.Rejected(p,"TightRgba");}
+  if(p.Sequence<=self.VideoSequence||p.CaptureUs<=self.VideoCapture||p.PtsUs<0||p.PtsUs<self.VideoEnd||p.DurationUs<1||p.DurationUs>1000000||p.PtsUs>MaxUs-p.DurationUs||self.VideoSequence==0&&p.PtsUs!=0||!self.Ordered(p.PtsUs*48,GameRecording.Video)){return self.Rejected(p,"Timeline");}
+  const gap=p.Sequence!=self.VideoSequence+1||p.MissingSequence>0||self.VideoSequence>0&&p.PtsUs!=self.VideoEnd;
+  if(self.Queue.Count()>=self.Slots){return Reply(Pressure,"QueuePressure",p.Track,p.Sequence,0,false);}
+  const rgba=Av.Rgba8ToI420Bt601Limited(p.Data,self.Width,self.Height,self.MatteRgb,self.MaxPixels,(self.MaxPixels+self.MaxPixels/2) as int32);if(!rgba.Ok){return self.Rejected(p,"Convert:"+rgba.Error);}
+  const enc=Av.EncodeVp8KeyframeIntraYuv420(rgba.I420,self.Width,self.Height,self.QIndex,self.MaxPixels,self.MaxPacketBytes);if(!enc.Ok){return self.Rejected(p,"Encode:"+enc.Error);}
+  return self.Admit(p,p.PtsUs*48,p.PtsUs,p.DurationUs,self.VideoSequence==0||gap,gap,enc.Data);
+ }
+ // Raw game Q31 packet is the owner/timestamp/sample-count witness only.
+ // Caller explicitly supplies preencoded Opus: no codec correspondence or PCM
+ // decode/encode authenticity is inferred. Mic is never admitted.
+ pub fn OfferOpus(r:GameRecording.Recorder,p:GameRecording.Packet,opus:bytes)->Admission{
+  if(!self.Match(r)){self.Cancel();return self.Rejected(p,"StaleSource");}
+  if(!self.Identity(p)||p.Track!=GameRecording.GameAudio){return self.Rejected(p,"GameAudioIdentity");}
+  if(p.AudioRate!=48000||p.AudioChannels!=self.AudioChannels||p.AudioFrames<1||p.AudioFrames>5760||p.Data.Len()!=p.AudioFrames*p.AudioChannels*4||opus.Len()<1||opus.Len()>self.MaxPacketBytes||opus.Len()>65535){return self.Rejected(p,"AudioFormat");}
+  const frames=Audio.OpusPacketDuration48k(opus);if(frames!=p.AudioFrames||((opus[0]/4)%2)+1!=self.AudioChannels){return self.Rejected(p,"OpusFramingOrDuration");}
+  if(p.FirstFrame<0||p.FirstFrame>MaxFrames-(frames as int64)||p.FirstFrame<self.AudioEnd||p.Sequence<=self.AudioSequence||p.CaptureUs<=self.AudioCapture||p.MissingAudioFrames<0||self.VideoSequence==0||self.AudioSequence==0&&p.FirstFrame!=0||!self.Ordered(p.FirstFrame*1000,GameRecording.GameAudio)){return self.Rejected(p,"Timeline");}
+  const end=p.FirstFrame+(frames as int64);const baseUs=p.FirstFrame*1000/48;const endUs=end*1000/48;
+  if(p.PtsUs!=baseUs||p.DurationUs!=endUs-baseUs){return self.Rejected(p,"SampleClock");}
+  const gap=p.Sequence!=self.AudioSequence+1||p.MissingSequence>0||p.MissingAudioFrames>0||self.AudioSequence>0&&p.FirstFrame!=self.AudioEnd;
+  return self.Admit(p,p.FirstFrame*1000,p.FirstFrame,frames as int64,self.AudioSequence==0||gap,gap,opus);
+ }
+ pub fn Lease(r:GameRecording.Recorder)->Streaming.LiveLease{if(!self.Match(r)){self.Cancel();return self.Queue.Lease(0);}const lease=self.Queue.Lease(self.QueueEpoch);if(lease.Ok){self.LeaseSequence=lease.Sequence;}return lease;}
+ pub fn ValidateLease(r:GameRecording.Recorder,epoch:int64,seq:int64)->bool{return self.Match(r)&&epoch==self.QueueEpoch&&seq>0&&seq==self.LeaseSequence&&self.Queue.HasLease();}
+ pub fn Ack(r:GameRecording.Recorder,seq:int64)->bool{if(!self.Match(r)){self.Cancel();return false;}if(!self.ValidateLease(r,self.QueueEpoch,seq)||!self.Queue.Ack(self.QueueEpoch,seq)){return false;}self.LeaseSequence=0;return true;}
+ // No implicit video-only finish; caller must drain and explicitly admit gaps.
+ pub fn Finish(r:GameRecording.Recorder,allowGaps:bool)->bool{if(!self.Match(r)){self.Cancel();return false;}if(self.VideoSequence==0||self.AudioSequence==0||self.VideoEnd*48!=self.AudioEnd*1000||self.Queue.Count()!=0||self.Queue.HasLease()||self.Gaps>0&&!allowGaps){return false;}if(!self.Queue.Close(self.QueueEpoch)){return false;}self.Active=false;self.Completed=true;return true;}
+ pub fn Cancel()->bool{if(!self.IsActive()||!self.Queue.Close(self.QueueEpoch)){return false;}self.Active=false;self.LeaseSequence=0;return true;}
+}
+pub fn Create(r:GameRecording.Recorder,c:Config)->Owner{
+ const pixels=(c.Width as int64)*(c.Height as int64);
+ const ok=c.SelectedPreencodedOpus&&r.MatchesArmedSource(c.SessionGeneration,c.SourceGeneration,c.FeedKind,c.SourceId)&&r.MatchesArmedClock(c.SessionGeneration,c.EpochCaptureUs)&&c.QueueEpoch>0&&c.Width>=16&&c.Height>=16&&c.Width<=8192&&c.Height<=8192&&c.Width%16==0&&c.Height%16==0&&pixels<=4194304&&c.MaxPixels>=pixels&&c.MaxPixels<=4194304&&c.QIndex>=0&&c.QIndex<=63&&c.MatteRgb>=0&&c.MatteRgb<=16777215&&c.AudioChannels>=1&&c.AudioChannels<=2&&c.QueueSlots>=1&&c.QueueSlots<=256&&c.QueueBytes>=1&&c.QueueBytes<=67108864&&c.MaxPacketBytes>=12&&c.MaxPacketBytes<=c.QueueBytes;
+ var slots=0;var cap=0;var packet=0;if(ok){slots=c.QueueSlots;cap=c.QueueBytes;packet=c.MaxPacketBytes;}const queue=Streaming.CreateLiveQueueHandle(slots,cap,packet,1000000,48000);var active=false;if(ok&&queue.Ready()){active=queue.BeginEpoch(c.QueueEpoch);}
+ return new Owner{Ready:active,SessionGeneration:c.SessionGeneration,SourceGeneration:c.SourceGeneration,SourceId:c.SourceId,FeedKind:c.FeedKind,EpochCaptureUs:c.EpochCaptureUs,QueueEpoch:c.QueueEpoch,Width:c.Width,Height:c.Height,AudioChannels:c.AudioChannels,Active:active,Completed:false,Queue:queue,Slots:slots,MaxPacketBytes:packet,QIndex:c.QIndex,MatteRgb:c.MatteRgb,MaxPixels:c.MaxPixels,NextSequence:1,LeaseSequence:0,LastPosition:-1,LastKind:0,VideoSequence:0,VideoCapture:-1,VideoEnd:-1,AudioSequence:0,AudioCapture:-1,AudioEnd:-1,Gaps:0};
+}

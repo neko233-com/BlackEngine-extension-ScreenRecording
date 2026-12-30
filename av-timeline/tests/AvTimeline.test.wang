@@ -1,0 +1,32 @@
+import GameRecording;
+import Av;
+import Audio;
+import "../src/AvTimeline.wang" as Timeline;
+fn Recorder()->GameRecording.Recorder{const r=GameRecording.Create(6,1024,6,3840,true,52224);Assert(r.Ready&&r.Arm(3,4,1000000,GameRecording.CleanFeed,"GameTimeline"));return r;}
+fn Config(selected:bool,epoch:int64,slots:int32)->Timeline.Config{return new Timeline.Config{SelectedPreencodedOpus:selected,SessionGeneration:3,SourceGeneration:4,SourceId:"GameTimeline",FeedKind:GameRecording.CleanFeed,EpochCaptureUs:epoch,QueueEpoch:19,Width:16,Height:16,QIndex:48,MatteRgb:0,MaxPixels:256,AudioChannels:1,QueueSlots:slots,QueueBytes:8192,MaxPacketBytes:4091};}
+fn Video(r:GameRecording.Recorder,seq:int64,pts:int64,duration:int64,seed:int32)->GameRecording.Packet{const data=Bytes.New(1024);for y in 0..16{for x in 0..16{const a=(y*16+x)*4;data[a]=(x*13+seed*7)%256;data[a+1]=(y*15+seed*17)%256;data[a+2]=((x+y)*11+seed*3)%256;data[a+3]=255;}}Assert(r.SubmitVideo(3,4,seq,pts,pts,duration,16,16,64,data).Ok);return r.Screenshot(3,0,0,16,16);}
+fn Sound(r:GameRecording.Recorder,track:int32,seq:int64,frame:int64,frames:int32)->GameRecording.Packet{const pts=frame*1000/48;Assert(r.SubmitAudio(track,3,4,seq,pts,frame,frames,1,Bytes.New(frames*4)).Ok);const clip=r.Snapshot(3,pts,pts,5,16384,"audio");Assert(clip.Ok);for i in 0..clip.Count{const p=clip.ReadAt(i);if(p.Track==track&&p.Sequence==seq){return p;}}return clip.ReadAt(-1);}
+fn Opus()->bytes{return Crypto.HexDecodeBytes("f8fffe");}
+@Test fn ExactTwoTrackTimelineNoSilentVideoOnly(){
+ const r=Recorder();const owner=Timeline.Create(r,Config(true,1000000,4));Assert(owner.Ready);const a=Sound(r,GameRecording.GameAudio,1,0,960);Assert(a.Ok&&owner.OfferOpus(r,a,Opus()).Code==Timeline.Refused);Assert(!owner.Finish(r,false));
+ const v=owner.OfferVideo(r,Video(r,1,0,20000,1));Assert(v.Code==Timeline.Accepted&&v.QueueSequence==1&&v.Discontinuity);const aa=owner.OfferOpus(r,a,Opus());Assert(aa.Code==Timeline.Accepted&&aa.QueueSequence==2&&aa.Discontinuity);Assert(!owner.Finish(r,false));
+ Assert(owner.OfferVideo(r,Video(r,2,20000,20000,3)).QueueSequence==3);const bb=Sound(r,GameRecording.GameAudio,2,960,960);Assert(owner.OfferOpus(r,bb,Opus()).QueueSequence==4&&owner.Count()==4&&owner.GapPackets()==0);
+ for i in 0..4{const lease=owner.Lease(r);Assert(lease.Ok&&lease.Sequence==(i as int64)+1&&owner.ValidateLease(r,19,lease.Sequence)&&!owner.ValidateLease(r,20,lease.Sequence)&&!owner.Lease(r).Ok);if(i%2==0){Assert(lease.Kind==1&&lease.Timescale==1000000&&lease.Pts==(i/2 as int64)*20000&&lease.Dts==lease.Pts&&lease.Duration==20000&&lease.Keyframe);const decoded=Av.DecodeVp8KeyframeIntraYuv420(lease.Data,256,4091);Assert(decoded.Ok&&decoded.I420.Len()==384);}else{Assert(lease.Kind==2&&lease.Timescale==48000&&lease.Pts==(i/2 as int64)*960&&lease.Dts==lease.Pts&&lease.Duration==960&&!lease.Keyframe&&Crypto.HexEncode(lease.Data)=="f8fffe");}Assert(!owner.Ack(r,lease.Sequence+1)&&owner.Ack(r,lease.Sequence));}
+ Assert(owner.Finish(r,false)&&owner.Finished()&&!owner.IsActive()&&!owner.Lease(r).Ok&&!owner.Cancel());
+}
+@Test fn ExplicitFramingPressureAndStaleSource(){
+ const r=Recorder();Assert(!Timeline.Create(r,Config(false,1000000,1)).Ready&&!Timeline.Create(r,Config(true,1000001,1)).Ready);const owner=Timeline.Create(r,Config(true,1000000,1));Assert(owner.OfferVideo(r,Video(r,1,0,20000,1)).Code==Timeline.Accepted);
+ const a=Sound(r,GameRecording.GameAudio,1,0,960);Assert(owner.OfferOpus(r,a,Crypto.HexDecodeBytes("f901")).Code==Timeline.Refused);Assert(owner.OfferOpus(r,a,Crypto.HexDecodeBytes("8000")).Code==Timeline.Refused);Assert(owner.OfferOpus(r,a,Crypto.HexDecodeBytes("fcfffe")).Code==Timeline.Refused);const mic=Sound(r,GameRecording.Microphone,1,0,960);Assert(owner.OfferOpus(r,mic,Opus()).Code==Timeline.Refused);
+ const pressure=owner.OfferOpus(r,a,Opus());Assert(pressure.Code==Timeline.Pressure&&pressure.QueueSequence==0&&owner.Count()==1&&owner.GapPackets()==0);const first=owner.Lease(r);Assert(first.Ok&&owner.Ack(r,1));Assert(owner.OfferOpus(r,a,Opus()).QueueSequence==2&&owner.GapPackets()==0);const second=owner.Lease(r);Assert(second.Ok&&second.Kind==2);Assert(r.Stop(3)&&r.Arm(5,4,1000001,GameRecording.CleanFeed,"GameTimeline"));Assert(!owner.ValidateLease(r,19,2)&&!owner.Ack(r,2)&&owner.Count()==0&&!owner.Finish(r,true)&&!owner.Finished());
+}
+@Test fn RationalOrderingGapAndExplicitFinish(){
+ const r=Recorder();const owner=Timeline.Create(r,Config(true,1000000,5));Assert(owner.OfferVideo(r,Video(r,1,0,20020,1)).QueueSequence==1);const a=Sound(r,GameRecording.GameAudio,1,0,960);Assert(owner.OfferOpus(r,a,Opus()).QueueSequence==2);
+ // 961 samples = 20020+5/6us, later than video at20020, even though the
+ // recorder's floor PtsUs for both is the same. Never compare rounded PtsUs.
+ const b=Sound(r,GameRecording.GameAudio,2,961,960);const v=Video(r,3,20020,19980,3);Assert(owner.OfferVideo(r,v).QueueSequence==3&&owner.GapPackets()==1);const audio=owner.OfferOpus(r,b,Opus());Assert(audio.QueueSequence==4&&audio.Discontinuity&&owner.GapPackets()==2);
+ for i in 0..4{const l=owner.Lease(r);Assert(l.Ok&&owner.Ack(r,l.Sequence));if(i==3){Assert(l.Pts==961&&l.Timescale==48000&&l.Duration==960);}}
+ // Audio ends1921 samples, video40000us =1920 samples, explicit finish refuses
+ // even when gaps are acknowledged. Cancellation isn't a completed timeline.
+ Assert(!owner.Finish(r,false)&&!owner.Finish(r,true)&&owner.Cancel()&&!owner.Finished());
+ const r2=Recorder();const x=Timeline.Create(r2,Config(true,1000000,4));Assert(x.OfferVideo(r2,Video(r2,2,0,20000,1)).Discontinuity);const c=Sound(r2,GameRecording.GameAudio,1,0,960);Assert(x.OfferOpus(r2,c,Opus()).Code==Timeline.Accepted);for i in 0..2{const l=x.Lease(r2);Assert(l.Ok&&x.Ack(r2,l.Sequence));}Assert(x.GapPackets()==1&&!x.Finish(r2,false)&&x.Finish(r2,true)&&x.Finished());
+}
