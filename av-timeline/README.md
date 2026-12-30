@@ -1,4 +1,4 @@
-# Own-game VP8 + caller-preencoded Opus timeline (actual development source)
+# Own-game VP8 + caller-preencoded Opus timeline (stable bounded source)
 
 Version0.1.0, stock Wang1.0.11, BlackEngine >=0.5.0. Uses exact stable
 GameRecording0.2, AV0.7, Audio0.9 and Streaming0.3. The v3 lock is real;
@@ -51,4 +51,6 @@ regardless of gap opt-in. Actual explicit aligned two-track completion.
 Lock SHA256 `cb469e0b7f1e810d2523978632ed2489ce4757a9f3b5475d24673c8febeeea68`;
 actual private raw receipt SHA256
 `7e3041ca2c914769c7f67e1673cbc736815e4c31e4a6961bccc384de9824ce39`.
-Independent installed external qualification pending; no tag claim yet.
+[A/V Timeline0.1.0](https://github.com/neko233-com/BlackEngine-extension-ScreenRecording/releases/tag/av-timeline-v0.1.0) bounded own-game VP8 plus caller-supplied preencoded Opus TOC/duration only, exact rational 48k sample/µs order, pressure retry and explicit gaps, no silent audio-only/video-only finish. Actual Mac3×3 and representative independently installed exact CameraFeed source1×3, strict1140/54. No PCM audio encoder/decoder, content correspondence, mux, capture or external distribution claim.
+External exact immutable branch commit d0461fc4b0e0ce3c348dfd6e3e481c0584f049ed, eight clean generations, all nine package paths exact, installed lock SHA256 `628b01635e0a6acee64d33dbe9779492698529e3f6131f063faa3c07c4631405` and receipt `176d6d61cb31ed002c8234a2360b7950969684486c051d5a74f733460415b92f`.
+Stable immutable component tag points to the identical already qualified source; no separate tagged runtime repeat claimed.
