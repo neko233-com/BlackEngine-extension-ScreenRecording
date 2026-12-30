@@ -51,9 +51,9 @@ pub class Clip {
     pub fn Remaining()->int32{if(self.Closed){return 0;}return self.Count-self.Cursor;}
     // Packet bytes are a detached owner's copy. A blocked sink retains
     // its packet and retries the same token; the cursor advances on ack only.
-    pub fn Peek()->Packet{
-        if(!self.Ok||self.Closed||self.Cursor>=self.Count){return BadPacket("End");}
-        const at=self.Cursor*HeaderStride;
+    fn ReadPacket(index:int32,token:int64)->Packet{
+        if(!self.Ok||self.Closed||index<0||index>=self.Count){return BadPacket("End");}
+        const at=index*HeaderStride;
         const kind=self.Headers.Get(at) as int32;
         const n=self.Headers.Get(at+9) as int32;
         const offset=self.Headers.Get(at+12) as int32;
@@ -67,8 +67,12 @@ pub class Clip {
             Track:kind,FeedKind:self.FeedKind,Sequence:self.Headers.Get(at+1),CaptureUs:self.Headers.Get(at+2),
             PtsUs:self.Headers.Get(at+3),DurationUs:self.Headers.Get(at+4),Width:width,Height:height,Stride:stride,
             AudioRate:rate,AudioChannels:channels,AudioFrames:frames,FirstFrame:self.Headers.Get(at+8),
-            Token:(self.Cursor as int64)+1,MissingSequence:self.Headers.Get(at+10),MissingAudioFrames:self.Headers.Get(at+11),Data:data};
+            Token:token,MissingSequence:self.Headers.Get(at+10),MissingAudioFrames:self.Headers.Get(at+11),Data:data};
     }
+    pub fn Peek()->Packet{return self.ReadPacket(self.Cursor,(self.Cursor as int64)+1);}
+    // Detached, index-addressed snapshot access. Does not consume or grant
+    // the live sink token; no reads after explicit cancellation.
+    pub fn ReadAt(index:int32)->Packet{return self.ReadPacket(index,0);}
     pub fn Backpressure(token:int64)->bool{return self.Ok&&!self.Closed&&self.Cursor<self.Count&&token==(self.Cursor as int64)+1;}
     pub fn Ack(token:int64)->bool{
         if(!self.Backpressure(token)){return false;}
@@ -87,6 +91,14 @@ pub class Recorder {
     private Session:int64;private Source:int64;private SourceName:string;private EpochUs:int64;private Feed:int32;private Active:bool;
     pub fn Generation()->int64{return self.Session;}
     pub fn IsActive()->bool{return self.Ready&&self.Active;}
+    // Read-only admission witness; never grants a capture source or rearms.
+    pub fn MatchesArmedSource(session:int64,source:int64,feed:int32,sourceId:string)->bool{
+        return self.Ready&&self.Active&&session==self.Session&&source==self.Source&&feed==self.Feed&&sourceId==self.SourceName;
+    }
+    // Caller-managed common capture epoch, checked without changing state.
+    pub fn MatchesArmedClock(session:int64,epochUs:int64)->bool{
+        return self.Ready&&self.Active&&session==self.Session&&epochUs==self.EpochUs;
+    }
     fn Slots(lane:int32)->int32{
         if(lane==0){return self.VideoSlots;}
         if(lane==1||lane==2&&self.MicEnabled){return self.AudioSlots;}

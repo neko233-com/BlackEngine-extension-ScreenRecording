@@ -2,7 +2,7 @@
 
 Own-game capture, replay and distribution plumbing without desktop screen
 privileges. Requires official Wang 1.0.11 and BlackEngine >=0.5.0;
-the extension has its own package version 0.1.0. Initial source uses only
+the extension root has its own package version 0.2.0. Root source uses only
 stock Wang, no external SDK, codec or network transport.
 
 ## Initial bounded API
@@ -31,11 +31,17 @@ stock Wang, no external SDK, codec or network transport.
   uses caller's monotonic now and requires video through the requested end.
   Explicit truncated ring history; budget failure returns no partial clip.
   Label metadata bounded; exact per-packet discontinuities retained.
+- `MatchesArmedSource` and `MatchesArmedClock`: read-only exact live identity
+  checks for a caller-owned capture adapter, no new permission or rearm.
 - `Clip.Peek/Backpressure/Ack/Cancel`: explicit detached packet retry
   and sink acceptance. Backpressure cannot advance the cursor. The caller
   owns the packet and may retry the same token without a second Peek.
   No encoded container, local export, publishing or livestream transmission
-  is implied by this contract.
+  is implied by this contract. `Clip.ReadAt(index)` makes an independent
+  detached packet copy with token zero; no cursor advancement or ack authority,
+  and out-of-range/closed/canceled reads fail closed.
+
+Separate [data-only screenshot export](export/README.md) package own0.2.0 has current actual strided RGBA crop, PNG encode and atomic-new local file output; no nominal dependency on this root. Current shared immutable external source proof pending.
 
 Future actual integration: capture owned/fenced RenderGraph resource before
 slot reuse; encode/mux via separately qualified media interfaces; explicit
@@ -45,6 +51,10 @@ provider. No system speaker/mic permission, physical capture, GPU readback,
 GUI, real platform or production performance claim.
 
 ## Qualification
+
+Current root 0.2.0 exact random-read addition: official Wang 1.0.11 Mac ARM64 stock0 strict zero (80 functions/2 modules), all four original-plus-new Source/WBC/native cases pass (no skip/unsupported). Exact private raw SHA256 receipts: strict `38e06ab7c1dbb10c7b778789aa2b497bad69f77b07ce27fb68ad9157188ddd7b`; Source `98277d4054c6dfe83cacfc335648eb5094a2689599a6afc18c5390cc99c0e464`; WBC `37445e8d747414bd1b547cfa8c4de7bce9ebe014e64a75240c9ce4c334c8a64c`; native `119fe199c23f42130f24b0d2f23af08a59ab5c97ab904afc887829100025a8ba`. The final additive source/clock predicates were separately actual strict zero (82 functions/2 modules) and exact fifth affected case each Source/WBC/native, raw SHA256 strict `e9053546fc2ec268da2235ae082fd66bdb853812a5bf39ebed21620cb0f4b938`; Source `1f17c1f50f73a95e8a491fd3015433af23c898b4c9c081e7031f0619d160d273`; WBC `4edabff88311860019fbafbf082502dea85eb897ba5a411ce25ee403ea9be558`; native `2ad86ff09559b1a117edae413d2189f6a7eee0a9364475f5e491837bf848ea04`. Prior four cases retain their exact prior source witness, not a repeated aggregate. Independent installed 0.2.0 proof pending.
+
+Historical root 0.1.0 actual source/tag [v0.1.0](https://github.com/neko233-com/BlackEngine-extension-ScreenRecording/releases/tag/v0.1.0) and grouped installed Linux witness [52792461195](https://github.com/neko233-com/BlackEngine/actions/runs/52792461195). This is a different immutable source, not a current 0.2.0 claim.
 
 Actual official Wang 1.0.11 Mac ARM64 stock CWANG=0: strict root 78 functions/2 modules, test graph 83 functions/3 modules, zero ownership diagnostics; all 3 original synthetic cases independently passed Source VM, WBC and native (no skip or unsupported). Raw SHA256: root strict 6208e5a7060dcc4746e4c3f2fb4ade13f8a70dcd2a41c192226a9b95c67d951a; test strict 45dd3bfdac929d8ebe25a01dde5001234c31e90daf7fddc48f2fb07e1aa0edf4; source 7edf214d936b114f2975211c59684e59fea67894cba3fbfbaae3e19a28e60565; WBC 6115567d9e318a5d569ce66b82e5526f281599ddec3c13afa9bb84350f91ff1b; native 47b6ec4ebea58bfe9ed76684560bcc569d66e2941a2b3cdf32223f42cc3113f2.
 No platform hardware required. Commands from this package root:

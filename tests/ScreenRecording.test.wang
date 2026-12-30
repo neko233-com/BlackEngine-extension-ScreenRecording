@@ -88,3 +88,43 @@ fn HighlightPostRollAndCapacity(){
     Assert(!r.Highlight(4,15,10,10,25,4,64,"clip").Ok);
     AssertEq(clip.Remaining(),3);
 }
+
+@Test
+fn RandomReadNeverAdvancesOrGrantsAck(){
+    const r=Recording.Create(2,16,1,16,false,48);
+    Assert(r.Ready&&r.Arm(7,3,0,Recording.CleanFeed,"Game/Color"));
+    Assert(r.SubmitVideo(7,3,1,10,10,10,2,2,8,Frame(10)).Ok);
+    Assert(r.SubmitVideo(7,3,2,20,20,10,2,2,8,Frame(20)).Ok);
+    const clip=r.Snapshot(7,0,30,2,32,"local-export");
+    Assert(clip.Ok&&clip.Remaining()==2);
+    Assert(!clip.ReadAt(-1).Ok&&!clip.ReadAt(2).Ok);
+    const last=clip.ReadAt(1);
+    Assert(last.Ok&&last.Token==0&&last.Sequence==2&&last.Data[0]==20);
+    last.Data[0]=255;
+    Assert(!clip.Backpressure(last.Token)&&!clip.Ack(last.Token));
+    AssertEq(clip.ReadAt(1).Data[0],20);AssertEq(clip.Remaining(),2);
+    const first=clip.Peek();
+    Assert(first.Ok&&first.Token==1&&first.Sequence==1&&clip.Ack(first.Token));
+    AssertEq(clip.Remaining(),1);AssertEq(clip.ReadAt(0).Data[0],10);
+    AssertEq(clip.Peek().Sequence,2);
+    clip.Cancel();Assert(!clip.ReadAt(0).Ok&&!clip.Peek().Ok);AssertEq(clip.Remaining(),0);
+    AssertEq(r.Retained(Recording.Video),2);
+}
+
+@Test
+fn ArmedSourceMatchesExactLiveIdentity(){
+    const r=Recording.Create(2,16,1,16,false,48);
+    Assert(!r.MatchesArmedSource(0,0,0,""));Assert(!r.MatchesArmedClock(0,0));
+    Assert(r.Arm(7,3,100,Recording.CleanFeed,"Game/Color"));
+    Assert(r.MatchesArmedSource(7,3,Recording.CleanFeed,"Game/Color"));
+    Assert(r.MatchesArmedClock(7,100));Assert(!r.MatchesArmedClock(7,99));Assert(!r.MatchesArmedClock(6,100));
+    Assert(!r.MatchesArmedSource(6,3,Recording.CleanFeed,"Game/Color"));
+    Assert(!r.MatchesArmedSource(7,2,Recording.CleanFeed,"Game/Color"));
+    Assert(!r.MatchesArmedSource(7,3,Recording.HudFeed,"Game/Color"));
+    Assert(!r.MatchesArmedSource(7,3,Recording.CleanFeed,"game/color"));
+    AssertEq(r.Generation(),7);AssertEq(r.Retained(Recording.Video),0);Assert(r.IsActive());
+    Assert(r.Stop(7));Assert(!r.MatchesArmedSource(7,3,Recording.CleanFeed,"Game/Color"));Assert(!r.MatchesArmedClock(7,100));
+    Assert(r.Arm(8,4,200,Recording.HudFeed,"Game/Hud"));
+    Assert(!r.MatchesArmedSource(7,3,Recording.CleanFeed,"Game/Color"));
+    Assert(r.MatchesArmedSource(8,4,Recording.HudFeed,"Game/Hud"));Assert(r.MatchesArmedClock(8,200));Assert(!r.MatchesArmedClock(8,100));
+}

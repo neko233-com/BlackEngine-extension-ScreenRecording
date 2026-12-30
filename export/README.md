@@ -1,66 +1,66 @@
 # BlackEngine game screenshot export
 
-Separate reusable source subpackage, own version0.1.0, requiring
-BlackEngine >=0.5.0 and official Wang1.0.11. Exact generated v3 lock
-SHA256 `09876d99a59fbb25dada230c32ecee0d2322892d64d822efa7a7bd2a92dd41ff`
-selects immutable GameRecording v0.1.0
-`6d4a26589ef4c81657c8dd04f86611d86f070620`, WangImage v0.3.0
-`978f85ecee029534fbc6a439889ff5a9a31a6683` and its locked transitive
-ByteCodec `e5fda831df8bcdfb8f518cdf58fb2223ad042fce`.
+Separate reusable source subpackage, own version0.2.0, requiring BlackEngine
+>=0.5.0 and official Wang1.0.11. Explicit data-only RGBA8 API, no dependency on
+the game recorder nominal type. The sole codec authority is immutable
+WangImage v0.3.0 `978f85ecee029534fbc6a439889ff5a9a31a6683`, whose transitive
+ByteCodec is locked at `e5fda831df8bcdfb8f518cdf58fb2223ad042fce`. The actual official generated v3 lock SHA256 `6ada55cc86e651d8527748fb15056f90f690fc81cee7c616f7bb509372f2c4b4` contains exactly these two rows, no GameRecording dependency.
 
-`EncodeScreenshot(packet,maxPixels,maxOutputBytes)` accepts a detached
-tight RGBA8 screenshot from the own-game recording boundary. Checks
-geometry, raw byte count and explicit caller budgets; typed WangImage
-produces real PNG bytes preserving straight alpha. Crop is supplied by
-the existing GameRecording screenshot API; the exporter does not read
-desktop, GPU or microphones.
+`EncodeScreenshot(data,width,height,stride,cropX,cropY,cropWidth,cropHeight,maxPixels,maxOutputBytes)`
+accepts caller-owned detached, top-down, straight RGBA8 bytes with exact
+stride and byte count. Checks full frame geometry and source byte capacity,
+then copies only the checked integer crop rows into independent tight RGBA,
+ignoring source padding. The caller explicitly admits game capture authority
+before calling: for example use a successful `GameRecording.Screenshot`
+packet with Video, token zero, and exact source/session provenance; pass its
+own Data, Width, Height, Stride and crop `(0,0,Width,Height)` or a smaller
+integer crop. No cast/nominal borrowing, desktop capture, resampling, or
+provider access in this subpackage. Source input remains unchanged.
 
-`ExportScreenshotNew(packet,name,maxPixels,maxOutputBytes)` performs
-one explicit local atomic-new PNG write through official Wang
-FileSystem. Name must be a bounded portable ASCII single leaf ending
-in lowercase .png in an already-owned sandbox root; rejects path
-separators, traversal, absolute names, extra dot and reserved Windows
-device stems. Never creates directories or overwrites an existing
-path. Exact digest uses typed streaming SHA256 before filesystem
-publication. Returns explicit error, dimensions, byte count and digest.
-Underlying official atomic-new writer enforces sandbox and destination
-custody; this adapter is not OS capture permission or a sandbox bypass. Use an application-owned private sandbox root for sensitive exports; actual synthetic POSIX file modes differed (Source/WBC 0644, native 0600 under the same private owned scratch policy), so this adapter does not promise uniform file ACLs.
+`ExportScreenshotNew(data,width,height,stride,cropX,cropY,cropWidth,cropHeight,name,maxPixels,maxOutputBytes)`
+performs one explicit local atomic-new PNG write through official Wang
+FileSystem. Name must be a bounded portable ASCII single leaf ending in
+lowercase .png, under an already-owned private sandbox root. Rejects path
+separators, traversal, absolute names, extra dot and reserved Windows device
+stems. No directory creation, overwrite or automatic sharing. Exact typed
+streaming SHA256 precedes publication. Returns explicit error, dimensions,
+byte count and digest. Underlying atomic-new writer enforces sandbox and
+destination custody; historical source/WBC POSIX modes0644, native0600 in the
+same private scratch, so no uniform ACL promise.
 
-Limits: <=4,194,304 pixels and <=8 MiB encoded output (official atomic
-writer limit), caller can choose smaller limits. Unsupported size fails
-closed; no arbitrary full-HD/4K throughput promise. No video encoder,
-mux, audio export, screenshots outside owned game targets, automatic
-upload, livestream or external publishing. MJPEG/video mux requires
-separately actual verified media source.
+Limits: input <=4,194,304 pixels, <=16 MiB incl padding, dimensions <=8192,
+stride <=32768; output <=8 MiB and caller pixel/byte budget may be smaller.
+No video/audio mux, GPU/device/OS capture, upload or broadcast claim.
 
-## Actual qualification
+## Previous immutable development scope (0.1.0 held, not a release)
 
-Official Wang1.0.11 Mac ARM64 stock0, exact tag-installed dependencies,
-clean source and transport-disabled locked re-read. Strict zero
-(369 functions/16 modules root; 372/17 tests). Two exact synthetic
-tests independently Source, WBC and native. Real new PNG output in
-three fresh owned scratch roots: 78 bytes, exact SHA256
-`a66df038bbf268cf3ab27ef2d08d37a23c97c0bc8d3cdae55d530d81308f53b6`,
-all three byte-identical. Independent Python standard-library CRC/zlib
-filter decode reproduced exact 1×2 RGBA `0a141e2855667788`. Existing
-destination refusal retained identical bytes, invalid leaf names
-refused. No device, GUI, real capture, video or production claim.
+Exact old tag `export-v0.1.0` remains immutable at20c2c69d. Its package-local
+strict and two cases × three modes were actually green, exact 78-byte PNG
+SHA256 `a66df038bbf268cf3ab27ef2d08d37a23c97c0bc8d3cdae55d530d81308f53b6`,
+independent CRC/zlib/filter decode exact 1×2 RGBA `0a141e2855667788`.
+However external installed graph [52797488616](https://github.com/neko233-com/BlackEngine/actions/runs/52797488616)
+refused the grouped same-origin root+subdir different-tag install: Wang1.0.11
+requires one exact named ref/commit per origin in a grouped install. Raw
+artifact SHA256 `df932a7e7e9357f7df50dfb8bca602151b27dd66d197e9ff16d1df386c589501`.
+No old release record, no retry/retag. Current data-only API intentionally
+decouples that root dependency; actual external integration must select both
+root and subpackage at the same shared immutable ref/commit before release.
 
-Raw SHA256: strict root `bc23816ac4fe94269959dee89926ba143c84258da6e7d7ac3ae41e3d04a66570`;
-test strict `cbf19704b8c434356112ae15bf6c4d5b6d4cb8f948441c39800deb1fef1054ca`;
-Source `35ef4761d623893b044028cae71bdde1966198868f95bf831b4c9da2ac7ac9fa`;
-WBC `41a6bbfb4fccb8ad0a082d09db231fffbaf5f40d8d76b8e88664ec8b9d36fde0`;
+## Current 0.2.0 scoped actual qualification
+
+Official Wang1.0.11 Mac ARM64 stock0, exact verified installed dependency
+cache copied into a fresh owned home; actual resolver generated two-row v3
+lock, transport-disabled locked reread. Strict zero (340 functions/15
+modules). Both tests Source/WBC/native 2/2 each, no unsupported/skip. Exact
+strided crop includes padding and alpha, invalid stride, geometry, short
+input/budgets and input unchanged controls. All three newly published
+78-byte PNGs byte-identical with independent CRC/zlib/filter decode
+`0a141e2855667788`, SHA256
+`a66df038bbf268cf3ab27ef2d08d37a23c97c0bc8d3cdae55d530d81308f53b6`.
+Atomic-new no clobber and invalid-leaf refusal preserved. Raw SHA256: strict
+`74c14cc21da33ce629adaf90db5e245f58eabbb7157e6542f9c5345df5f39021`,
+Source `c6f703f3ff5639b307d2ab6be6bcebdedbb985b48ba6d2707a2b49a53dbdb3bc`,
+WBC `751e396b8b5f6db46c1506401b15292af94f9d604a6ec4b1e342ca53c3b702a6`,
 native `19c63bc2197e3321046fb428d41ce079e2d64a3faf788bc16ea5c81cfe2155ec`.
-
-Run tests only in a fresh owned scratch package root: the second case
-intentionally refuses if `capture-proof.png` already exists, and leaves
-the new fixture for the independent oracle. Do not delete/overwrite a
-user's file to run the test.
-
-```sh
-wang get .
-wang check . --ownership
-wang test tests/ScreenExport.test.wang --strict -j 1
-python3 tests/fixtures/VerifyPng.py capture-proof.png
-```
-Use a separate fresh owned path for each other backend.
+External combined root/subpackage exact same immutable ref qualification
+remains separate before stable release.

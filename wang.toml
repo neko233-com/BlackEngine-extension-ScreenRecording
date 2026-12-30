@@ -1,4 +1,4 @@
 [package]
 name = "blackengine-extension-screen-recording"
-version = "0.1.0"
+version = "0.2.0"
 entry = "src/ScreenRecording.wang"
