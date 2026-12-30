@@ -1,4 +1,4 @@
-# Own-game VP8 live queue adapter (development source, actual package scope)
+# Own-game VP8 live queue adapter (stable bounded source)
 
 Independent version0.1.0, exact official Wang1.0.11, BlackEngine >=0.5.0.
 Uses immutable GameRecording0.2, actual AV0.7 (BT.601 limited I420 + genuine
@@ -39,6 +39,7 @@ all modes. Old evidence copy initially discovered as extra stale test by
 root scan; moved outside the package, no product/test changes or deletions,
 then exact clean scope actual. Six-row real generated v3 lock SHA256
 `f4c41241017792112b5250655d614b7d0baf484a53229ca3845b793c35d7e902` unchanged
-with offline Git-only check. Independent external installed consumer and
-actual synthetic localhost receiver pending separate proof. No OS capture,
-GPU/provider, physical device, realtime latency, secure or external broadcast.
+with offline Git-only check. [LiveAdapter0.1.0](https://github.com/neko233-com/BlackEngine-extension-ScreenRecording/releases/tag/live-adapter-v0.1.0) actual pure2×3 and independent installed1×3; [raw localhost](https://github.com/neko233-com/BlackEngine-extension-ScreenRecording/tree/3dec6752f9f36b6e64e12ca743a6a48745194ddd/examples/game-live-loopback) actual native VP8 16×16 two frames PTS0/66ms, explicit 33ms pressure drop and real peer ACK/final EOF; [secure localhost](https://github.com/neko233-com/BlackEngine-extension-ScreenRecording/tree/1409dae70427bee7689774c87af9f591e5932772/examples/game-live-secure-loopback) actual independent eight exact tag graph strict895/39 and native TLS1.3 same frames, cumulative ACK and reciprocal close notification, cancel before media. No physical capture, audio streaming, external broadcast or production performance.
+Raw exact branch proof before stable tag; secure exact tag proof after release.
+No OS capture, GPU/provider, physical device, real-time latency or external
+broadcast. Secure composition is a separate fixture, not a portable secure backend.

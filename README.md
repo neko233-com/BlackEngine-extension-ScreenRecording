@@ -78,3 +78,7 @@ wang test tests/ScreenRecording.test.wang --strict -j 1 --native
 时间统一为微秒，音频保留精确的48kHz采样帧索引；不会请求操作系统
 录屏权限，也不会自动上传、分享或直播。编码、容器、真实图形读回和
 传输需要后续独立验收。
+
+## Scoped actual video-only live qualification
+
+[LiveAdapter0.1.0](https://github.com/neko233-com/BlackEngine-extension-ScreenRecording/releases/tag/live-adapter-v0.1.0) actual pure2×3 and independent installed1×3; [raw localhost](https://github.com/neko233-com/BlackEngine-extension-ScreenRecording/tree/3dec6752f9f36b6e64e12ca743a6a48745194ddd/examples/game-live-loopback) actual native VP8 16×16 two frames PTS0/66ms, explicit 33ms pressure drop and real peer ACK/final EOF; [secure localhost](https://github.com/neko233-com/BlackEngine-extension-ScreenRecording/tree/1409dae70427bee7689774c87af9f591e5932772/examples/game-live-secure-loopback) actual independent eight exact tag graph strict895/39 and native TLS1.3 same frames, cumulative ACK and reciprocal close notification, cancel before media. No physical capture, audio streaming, external broadcast or production performance.

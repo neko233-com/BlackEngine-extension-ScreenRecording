@@ -30,3 +30,7 @@ using exact v3 lock and separate same-origin distinct-ref acquisition; no copied
 nominal types or legacy fallback. Actual Mac4×3 and independent installed HUD1×3
 [receipt](https://github.com/neko233-com/BlackEngine/actions/runs/52828496036); use fresh test output leaves between modes. No physical recording
 or external upload, no multi-file atomicity.
+
+## Scoped actual video-only live qualification
+
+[LiveAdapter0.1.0](https://github.com/neko233-com/BlackEngine-extension-ScreenRecording/releases/tag/live-adapter-v0.1.0) actual pure2×3 and independent installed1×3; [raw localhost](https://github.com/neko233-com/BlackEngine-extension-ScreenRecording/tree/3dec6752f9f36b6e64e12ca743a6a48745194ddd/examples/game-live-loopback) actual native VP8 16×16 two frames PTS0/66ms, explicit 33ms pressure drop and real peer ACK/final EOF; [secure localhost](https://github.com/neko233-com/BlackEngine-extension-ScreenRecording/tree/1409dae70427bee7689774c87af9f591e5932772/examples/game-live-secure-loopback) actual independent eight exact tag graph strict895/39 and native TLS1.3 same frames, cumulative ACK and reciprocal close notification, cancel before media. No physical capture, audio streaming, external broadcast or production performance.
