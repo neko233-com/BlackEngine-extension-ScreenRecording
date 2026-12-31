@@ -1,0 +1,115 @@
+{
+  "acquisition": {
+    "install.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "install.out": "1de9c165d5fbf290ed5b38355f0c5f577d41e1d8e0ae9f0fc7c2902f7a11f899"
+  },
+  "fixtureManifestSha256": "2786f1233348b67348c88af4f76735befca4702a5f08bb34c77950b05a429d64",
+  "initialRaw": {
+    "locked.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "locked.out": "1de9c165d5fbf290ed5b38355f0c5f577d41e1d8e0ae9f0fc7c2902f7a11f899",
+    "strict.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "strict.out": "7d98eafe512af1e6d5f20839d4a8ac42e02f1e5b93fd7c22405a4ec568834164",
+    "test-strict.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "test-strict.out": "41c49d1ec1d19da3d91864db4767e5a5d76086f3fd2b46b4faeb2a26ee309bb8"
+  },
+  "installedGenerations": [
+    {
+      "commit": "29d35989d37a739c61eef687874e1cda41762fd8",
+      "generation": "4d79d0d64500be199a54e72ae3fb6a71ab106a078cab06695f2dc032ab09a47a",
+      "tree": "d170c61ba410aaaae267bae5e4a03eb1aca89f74"
+    },
+    {
+      "commit": "86b5a8c6a21f07311cf01b2c6931386cd70cdb9c",
+      "generation": "82d0b0ba30c69c5af4e991348b1b51f520eb319b059d301c31320660ec743343",
+      "tree": "84f503701bac875d7d4fc84a8da1af83e697e901"
+    },
+    {
+      "commit": "773cb30ac82968053c8108b3193bffce6f522b84",
+      "generation": "be6779fd758a5cae20b10ac1bf16be76f93ef8eefc5ef94dae52e2e3c49a4729",
+      "tree": "72bd2e48c1b635ea05495c81d2d1c179a5a4d806"
+    },
+    {
+      "commit": "e5fda831df8bcdfb8f518cdf58fb2223ad042fce",
+      "generation": "f277c377680d3021395dd87cd313d0e9556ebfdc5920091d9980950a08d2012e",
+      "tree": "1a909979837d2c9de88f30d655c4e4b7edc52693"
+    }
+  ],
+  "outputs": [
+    {
+      "bytes": 2414,
+      "mode": "source",
+      "sha256": "7e0873a68f30ef3a1fe4da7d6cffad3591eedfee797993a8997c031db940a844"
+    },
+    {
+      "bytes": 2414,
+      "mode": "wbc",
+      "sha256": "7e0873a68f30ef3a1fe4da7d6cffad3591eedfee797993a8997c031db940a844"
+    },
+    {
+      "bytes": 2414,
+      "mode": "native",
+      "sha256": "7e0873a68f30ef3a1fe4da7d6cffad3591eedfee797993a8997c031db940a844"
+    }
+  ],
+  "records": [
+    {
+      "exit": 0,
+      "name": "test-entry-strict",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "538c092c953364fbdffbe5f763d8e41e4c4f8bc4b4e65128c89432075df64cf0"
+    },
+    {
+      "exit": 0,
+      "name": "source",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "3f261e3f91a79c52c478c1baa0079c8bfc9213a6045be476198ad507fb3e84dc"
+    },
+    {
+      "exit": 0,
+      "name": "wbc",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "c361a643801bfbe5aa61c8949f32c84ae5de87420c64fe699bdace75d3347ca7"
+    },
+    {
+      "exit": 0,
+      "name": "native",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "cccec539d159ace62bb94d21f7ba12f7f9609ac6d85420bfef56b28b05a6af3f"
+    }
+  ],
+  "scope": "explicit caller-supplied finite AVC/AAC MP4 with raw game metadata witness only; sole stock new-only atomic file, existing Clip ACK after success, prewrite failures no consumption, no cross-owner atomic or content/codec/device/external/Steam; prior exact AV0.12 synthetic output matched, no decoder repeated",
+  "source": {
+    "AvReadset.json": "5d9a9aa4e85ab1ae8446385c22886086dd276b04866ab22e851ed4c4991452ed",
+    "GameRecordingReadset.json": "d98fc4f18b54aa56f0c8575d0d2f125508f9800a90dfa1bb40dbb2082c2b5ce3",
+    "SeedAuthority.json": "201d2ea9e2f5d28bc28b6c190d5a76469aec66ef76c200f743862634d833cfd1",
+    "blackengine-module.toml": "ace1da58116284a0a49788b092116836c8875ce73b698b1ba25a6e4b574ed5d2",
+    "src/ClassicMp4.wang": "afea6eaab707b0f756c24bfde005dfe42eb06074906ef80b560756ffa12f6840",
+    "tests/AvcFramingFixture.wang": "27d801b35506e8f7551c81ed20d336570eef552144612faee1ddf97539a404cd",
+    "tests/ClassicMp4.test.wang": "0f105f1140ed2a5c46631d9cf4a37ebc4309ac10873ea05e556510938c1ad172",
+    "tests/Mp4ClassicFixture.wang": "63342021e40c243723bb229943fe17caabbee5d17f6d1d9b7532265cd9b9593e",
+    "wang-toolchain.toml": "393ee1301547e9c5fb952f9daa9531eef91db7ae57c2796e5238b7bf45282af3",
+    "wang.lock": "b3a18222792feb3a2c3a7a3a902e2752f3dcbe62809fe162720d81b951111c55",
+    "wang.toml": "ae9262294b81bc7c63742525b2a64c1ba980c6930767c19226cd4ba18de47cbb"
+  },
+  "strict": {
+    "diagnostics": [],
+    "format": "wang-check/1",
+    "functions": 719,
+    "modules": 33,
+    "ok": true,
+    "ownership": "strict"
+  },
+  "testStrict": {
+    "diagnostics": [],
+    "format": "wang-check/1",
+    "functions": 732,
+    "modules": 36,
+    "ok": true,
+    "ownership": "strict"
+  },
+  "totals": {
+    "native": 3,
+    "source": 3,
+    "wbc": 3
+  }
+}

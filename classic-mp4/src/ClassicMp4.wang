@@ -1,0 +1,95 @@
+// Caller-supplied encoded finite MP4 publication with own-game witness only.
+// No encoding or content correspondence, no new queue or file transaction.
+import GameRecording;
+import Av;
+import FileSystem;
+@Version("1")
+const AtomicLimit:int32=8388608;
+pub class Config{
+    readonly SessionGeneration:int64;readonly SourceGeneration:int64;readonly SourceId:string;
+    readonly EpochCaptureUs:int64;readonly FeedKind:int32;readonly Label:string;
+    readonly Width:int32;readonly Height:int32;readonly VideoDeltaTicks:int64;readonly AudioChannels:int32;
+    readonly MaxWitnessBytes:int32;readonly MaxOutputBytes:int32;readonly MediaLeaf:string;
+}
+pub class PublishReceipt{
+    readonly Ok:bool;readonly Error:string;readonly MediaCreated:bool;readonly AcknowledgedPackets:int32;
+    readonly MediaLeaf:string;readonly MediaBytes:int32;readonly MediaSha256:string;
+    readonly VideoSamples:int32;readonly AudioSamples:int32;readonly DurationTicks:int64;readonly WitnessDurationUs:int64;
+}
+fn Refused(error:string)->PublishReceipt{
+    return new PublishReceipt{Ok:false,Error:error,MediaCreated:false,AcknowledgedPackets:0,MediaLeaf:"",MediaBytes:0,MediaSha256:"",VideoSamples:0,AudioSamples:0,DurationTicks:0,WitnessDurationUs:0};
+}
+pub fn ValidMediaLeaf(name:string)->bool{
+    if(name.Len()<5||name.Len()>96||name.Substr(name.Len()-4,4)!=".mp4"){return false;}
+    const stem=name.Substr(0,name.Len()-4);const allowed="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-";
+    for i in 0..stem.Len(){if(!allowed.Contains(stem.Substr(i,1))){return false;}}
+    const upper=stem.ToUpper();if(upper=="CON"||upper=="PRN"||upper=="AUX"||upper=="NUL"){return false;}
+    if(upper.Len()==4&&(upper.Substr(0,3)=="COM"||upper.Substr(0,3)=="LPT")&&"123456789".Contains(upper.Substr(3,1))){return false;}
+    return true;
+}
+fn Match(record:GameRecording.Recorder,c:Config)->bool{
+    return record.MatchesArmedSource(c.SessionGeneration,c.SourceGeneration,c.FeedKind,c.SourceId)&&record.MatchesArmedClock(c.SessionGeneration,c.EpochCaptureUs);
+}
+// Only admitted nonnegative bounded <=262144 ticks, exact floor not rounded.
+fn WitnessUs(ticks:int64)->int64{return ticks*1000000/48000;}
+fn WitnessIdentity(p:GameRecording.Packet,c:Config)->bool{
+    return p.Ok&&p.Token==0&&p.SessionGeneration==c.SessionGeneration&&p.SourceGeneration==c.SourceGeneration&&p.SourceId==c.SourceId&&
+           p.EpochCaptureUs==c.EpochCaptureUs&&p.FeedKind==c.FeedKind&&p.CaptureUs==p.PtsUs&&p.MissingSequence==0&&p.MissingAudioFrames==0;
+}
+fn CheckWitnesses(record:GameRecording.Recorder,clip:GameRecording.Clip,c:Config,videoCount:int32,audioCount:int32,duration:int64)->bool{
+    if(!Match(record,c)||!clip.Ok||clip.Truncated||clip.SessionGeneration!=c.SessionGeneration||clip.SourceGeneration!=c.SourceGeneration||
+       clip.EpochCaptureUs!=c.EpochCaptureUs||clip.FeedKind!=c.FeedKind||clip.SourceId!=c.SourceId||clip.Label!=c.Label||
+       clip.StartUs!=0||clip.EndUs!=WitnessUs(duration)||clip.Count!=videoCount+audioCount||clip.Remaining()!=clip.Count||
+       clip.ByteCount<1||clip.ByteCount>c.MaxWitnessBytes||!clip.Backpressure(1)){return false;}
+    var vi:int32=0;var ai:int32=0;var total:int64=0;
+    for i in 0..clip.Count{
+        const p=clip.ReadAt(i);if(!WitnessIdentity(p,c)){return false;}
+        const vt=(vi as int64)*c.VideoDeltaTicks;const at=(ai as int64)*1024;
+        const video=vi<videoCount&&(ai>=audioCount||WitnessUs(vt)<=WitnessUs(at));
+        if(video){
+            if(p.Track!=GameRecording.Video||p.Sequence!=(vi as int64)+1||p.PtsUs!=WitnessUs(vt)||p.DurationUs!=WitnessUs(vt+c.VideoDeltaTicks)-WitnessUs(vt)||
+               p.Width!=c.Width||p.Height!=c.Height||p.Stride!=c.Width*4||p.Data.Len()!=c.Width*c.Height*4){return false;}
+            vi+=1;
+        }else{
+            if(ai>=audioCount||p.Track!=GameRecording.GameAudio||p.Sequence!=(ai as int64)+1||p.PtsUs!=WitnessUs(at)||p.DurationUs!=WitnessUs(at+1024)-WitnessUs(at)||
+               p.AudioRate!=48000||p.AudioChannels!=c.AudioChannels||p.AudioFrames!=1024||p.FirstFrame!=at||p.Data.Len()!=1024*c.AudioChannels*4){return false;}
+            ai+=1;
+        }
+        if((p.Data.Len() as int64)>(c.MaxWitnessBytes as int64)-total){return false;}total+=p.Data.Len() as int64;
+    }
+    return vi==videoCount&&ai==audioCount&&total==clip.ByteCount as int64&&clip.Remaining()==clip.Count&&Match(record,c);
+}
+// Synchronous exclusive caller: record and clip must not be rearmed, shared,
+// mutated or consumed concurrently. Preflight is nonconsuming and the one stock
+// atomic create-new is sole file authority. After media creation, the existing
+// clip cursor is acknowledged in order; unexpected post-write refusal reports
+// exact partial receipt and never deletes/replaces media. Not cross-owner atomic.
+pub fn PublishNew(record:GameRecording.Recorder,clip:GameRecording.Clip,c:Config,avcConfig:bytes,video:[bytes],asc:bytes,adts:bytes)->PublishReceipt{
+    const count=video.Len();const pixels=(c.Width as int64)*(c.Height as int64);
+    if(c.SessionGeneration<1||c.SourceGeneration<1||c.EpochCaptureUs<0||c.SourceId.Len()<1||c.SourceId.Len()>128||
+       (c.FeedKind!=GameRecording.CleanFeed&&c.FeedKind!=GameRecording.HudFeed)||c.Label.Len()<1||c.Label.Len()>128||
+       !ValidMediaLeaf(c.MediaLeaf)||c.Width<1||c.Height<1||c.Width>8192||c.Height>8192||pixels>4194304||
+       c.VideoDeltaTicks<1||c.VideoDeltaTicks>48000||count<1||count>120||c.AudioChannels<1||c.AudioChannels>2||
+       c.MaxWitnessBytes<1||c.MaxWitnessBytes>GameRecording.MaxAggregateBytes||c.MaxOutputBytes<1||c.MaxOutputBytes>AtomicLimit){return Refused("Configuration");}
+    const duration=(count as int64)*c.VideoDeltaTicks;
+    if(duration<1024||duration>262144||duration%1024!=0){return Refused("TrackClock");}
+    const audioCount=(duration/1024) as int32;
+    const ac=Av.ParseAacLcConfig(asc);if(!ac.Ok||ac.SampleRate!=48000||ac.Channels!=c.AudioChannels){return Refused("AacWitnessConfig");}
+    if(!CheckWitnesses(record,clip,c,count,audioCount,duration)){return Refused("Witness");}
+    const m=Av.EncodeMp4AvcAac(avcConfig,video,c.Width,c.Height,c.VideoDeltaTicks,asc,adts,c.MaxOutputBytes);
+    if(!m.Ok){return Refused("Mux:"+m.Error);}
+    if(m.VideoSamples!=count||m.AudioSamples!=audioCount||m.DurationTicks!=duration||m.Data.Len()<1||m.Data.Len()>c.MaxOutputBytes){return Refused("MuxReceipt");}
+    // Stock digest; explicit finite <=8MiB media (hex scratch <=16MiB).
+    const sha=Crypto.Sha256Hex(Crypto.HexEncode(m.Data));if(sha.Len()!=64){return Refused("DigestUnavailable");}
+    if(!Match(record,c)||clip.Remaining()!=clip.Count||!clip.Backpressure(1)){return Refused("StaleBeforeWrite");}
+    const first=FileSystem.write_byte_buf_new_atomic_result(c.MediaLeaf,m.Data);
+    if(!Json.AsBool(Json.Get(first,"ok"))){return Refused("OutputRefused:"+Json.AsString(Json.Get(first,"kind")));}
+    var ack:int32=0;var why="";
+    for i in 0..clip.Count{
+        const token=(i as int64)+1;
+        if(!Match(record,c)||!clip.Backpressure(token)||!clip.Ack(token)){why="PostWriteAcknowledgement";break;}
+        ack+=1;
+    }
+    if(why==""&&clip.Remaining()!=0){why="PostWriteAcknowledgement";}
+    return new PublishReceipt{Ok:why=="",Error:why,MediaCreated:true,AcknowledgedPackets:ack,MediaLeaf:c.MediaLeaf,MediaBytes:m.Data.Len(),MediaSha256:sha,VideoSamples:count,AudioSamples:audioCount,DurationTicks:duration,WitnessDurationUs:WitnessUs(duration)};
+}

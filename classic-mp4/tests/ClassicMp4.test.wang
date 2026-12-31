@@ -1,0 +1,63 @@
+import GameRecording;
+import FileSystem;
+import "../src/ClassicMp4.wang" as Mp4;
+import "./AvcFramingFixture.wang" as H264;
+import "./Mp4ClassicFixture.wang" as Audio;
+const MediaSha:string="7e0873a68f30ef3a1fe4da7d6cffad3591eedfee797993a8997c031db940a844";
+fn Make(mode:int32)->GameRecording.Recorder{
+    const r=GameRecording.Create(2,2304,5,4096,mode==2,65536);
+    Assert(r.Ready&&r.Arm(3,4,1000000,GameRecording.CleanFeed,"ClassicGame"));
+    for i in 0..2{
+        const bytes=Bytes.New(2304);for j in 0..576{bytes[j*4]=(j+i*13)%256;bytes[j*4+1]=(j*3+i)%256;bytes[j*4+2]=99;bytes[j*4+3]=255;}
+        const t=(i as int64)*2560*1000000/48000;
+        var duration=((i as int64)+1)*2560*1000000/48000-t;if(mode==1&&i==0){duration+=1;}
+        const v=r.SubmitVideo(3,4,(i as int64)+1,t,t,duration,32,18,128,bytes);Assert(v.Ok&&!v.DroppedOldest);
+    }
+    for i in 0..5{
+        const first=(i as int64)*1024;const t=first*1000000/48000;
+        const a=r.SubmitAudio(GameRecording.GameAudio,3,4,(i as int64)+1,t,first,1024,1,Bytes.New(4096));Assert(a.Ok&&!a.DroppedOldest);
+    }
+    if(mode==2){const a=r.SubmitAudio(GameRecording.Microphone,3,4,1,0,0,1024,1,Bytes.New(4096));Assert(a.Ok);}
+    return r;
+}
+fn Config(leaf:string,cap:int32)->Mp4.Config{return new Mp4.Config{SessionGeneration:3,SourceGeneration:4,SourceId:"ClassicGame",EpochCaptureUs:1000000,FeedKind:GameRecording.CleanFeed,Label:"complete",
+    Width:32,Height:18,VideoDeltaTicks:2560,AudioChannels:1,MaxWitnessBytes:65536,MaxOutputBytes:cap,MediaLeaf:leaf};}
+fn ClipOf(r:GameRecording.Recorder)->GameRecording.Clip{return r.Snapshot(3,0,106666,8,65536,"complete");}
+fn Call(r:GameRecording.Recorder,c:GameRecording.Clip,leaf:string,cap:int32)->Mp4.PublishReceipt{
+    return Mp4.PublishNew(r,c,Config(leaf,cap),H264.Config(),[H264.Frame0(),H264.Frame2()],Crypto.HexDecodeBytes("1188"),Audio.SilentMono());
+}
+fn Fresh(c:GameRecording.Clip)->bool{return c.Ok&&c.Remaining()==c.Count&&c.Backpressure(1)&&c.Peek().Token==1;}
+@Test fn ExactLocalFiniteMp4AndSoleAckAfterWrite(){
+    const r=Make(0);const c=ClipOf(r);
+    Assert(c.Ok&&!c.Truncated&&c.Count==7&&c.ByteCount==25088&&Fresh(c)&&!FileSystem.exists("classic-proof.mp4"));
+    const tracks:[int32]=[1,2,2,2,1,2,2];const pts:[int64]=[0,0,21333,42666,53333,64000,85333];const lengths:[int64]=[53333,21333,21333,21334,53333,21333,21333];
+    for i in 0..7{const p=c.ReadAt(i);Assert(p.Ok&&p.Token==0&&p.Track==tracks.Get(i)&&p.PtsUs==pts.Get(i)&&p.DurationUs==lengths.Get(i));}
+    Assert(Fresh(c));const out=Call(r,c,"classic-proof.mp4",2414);
+    Assert(out.Ok&&out.MediaCreated&&out.AcknowledgedPackets==7&&out.MediaBytes==2414&&out.VideoSamples==2&&out.AudioSamples==5&&out.DurationTicks==5120&&out.WitnessDurationUs==106666);
+    AssertEq(out.MediaSha256,MediaSha);Assert(c.Remaining()==0&&!c.Peek().Ok&&!c.Ack(7));
+    const data=FileSystem.read_byte_buf("classic-proof.mp4");Assert(data.Len()==2414);AssertEq(Crypto.Sha256Hex(Crypto.HexEncode(data)),MediaSha);
+    const other=ClipOf(r);Assert(Fresh(other));const refused=Call(r,other,"classic-proof.mp4",2414);
+    Assert(!refused.Ok&&!refused.MediaCreated&&refused.AcknowledgedPackets==0&&refused.Error.StartsWith("OutputRefused:")&&Fresh(other));
+    AssertEq(Crypto.Sha256Hex(Crypto.HexEncode(FileSystem.read_byte_buf("classic-proof.mp4"))),MediaSha);
+    Assert(!Call(r,c,"consumed.mp4",2414).Ok&&!FileSystem.exists("consumed.mp4"));
+    other.Cancel();Assert(!other.Ack(1));Assert(r.Stop(3));
+}
+@Test fn FailBeforeWriteKeepsCurrentWitness(){
+    const r=Make(0);const c=ClipOf(r);Assert(Fresh(c));
+    const cap=Call(r,c,"budget.mp4",2413);Assert(!cap.Ok&&!cap.MediaCreated&&cap.AcknowledgedPackets==0&&cap.Error.StartsWith("Mux:")&&Fresh(c)&&!FileSystem.exists("budget.mp4"));
+    const bad=Mp4.PublishNew(r,c,Config("non-idr.mp4",2414),H264.Config(),[H264.Frame0(),H264.Frame1()],Crypto.HexDecodeBytes("1188"),Audio.SilentMono());
+    Assert(!bad.Ok&&!bad.MediaCreated&&Fresh(c)&&!FileSystem.exists("non-idr.mp4"));
+    const trunc=Audio.SilentMono().Slice(0,69);const short=Mp4.PublishNew(r,c,Config("truncated.mp4",2414),H264.Config(),[H264.Frame0(),H264.Frame2()],Crypto.HexDecodeBytes("1188"),trunc);
+    Assert(!short.Ok&&!short.MediaCreated&&Fresh(c)&&!FileSystem.exists("truncated.mp4"));
+    Assert(!Call(r,c,"../outside.mp4",2414).Ok&&Fresh(c)&&!Mp4.ValidMediaLeaf("CON.mp4")&&!Mp4.ValidMediaLeaf("bad.MP4")&&!Mp4.ValidMediaLeaf("nested/a.mp4")&&Mp4.ValidMediaLeaf("clip-01.mp4"));
+    Assert(c.Ack(1)&&c.Remaining()==6);Assert(!Call(r,c,"partial.mp4",2414).Ok&&c.Remaining()==6&&c.Backpressure(2)&&!FileSystem.exists("partial.mp4"));
+    c.Cancel();Assert(!Call(r,c,"cancelled.mp4",2414).Ok&&!FileSystem.exists("cancelled.mp4")&&!c.Ack(2));
+}
+@Test fn StaleTimingAndMicrophoneRefuseBeforeEffects(){
+    const stale=Make(0);const c=ClipOf(stale);Assert(Fresh(c)&&stale.Stop(3)&&stale.Arm(5,4,1000001,GameRecording.CleanFeed,"ClassicGame"));
+    const refused=Call(stale,c,"stale.mp4",2414);Assert(!refused.Ok&&!refused.MediaCreated&&refused.AcknowledgedPackets==0&&Fresh(c)&&!FileSystem.exists("stale.mp4"));
+    const wrong=Make(1);const w=ClipOf(wrong);Assert(Fresh(w));const timing=Call(wrong,w,"timing.mp4",2414);
+    Assert(!timing.Ok&&!timing.MediaCreated&&Fresh(w)&&!FileSystem.exists("timing.mp4"));
+    const mic=Make(2);const m=ClipOf(mic);Assert(Fresh(m)&&m.Count==8);const mixed=Call(mic,m,"mic.mp4",2414);
+    Assert(!mixed.Ok&&!mixed.MediaCreated&&Fresh(m)&&!FileSystem.exists("mic.mp4"));
+}
