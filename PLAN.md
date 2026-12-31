@@ -37,3 +37,6 @@ in appropriate verified providers.
 Desktop screen recording is a separate wang-screen-recorder authority with
 system consent/selection. Never turn game framebuffer admission into desktop
 or mic permissions, and never share external media automatically.
+
+
+Scoped additional actual [synthetic capture and stock-game mix → local audiovisual highlight](examples/game-capture-audio-highlight/README.md): exact two-file public Engine PCM developer projection (not an independently installed module) and existing 13-generation graph, official Mac strict1027/46 and 1×3, independent RIFF/PCM bytes exact, local new-only pair and explicit gap/stale/no-clobber. No physical or live broadcast qualification.

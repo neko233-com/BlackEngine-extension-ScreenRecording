@@ -1,0 +1,15 @@
+[package]
+name="CaptureHighlightConsumer"
+version="0.1.0"
+entry="Main.wang"
+
+[dependencies]
+GameRecording = { git = "https://github.com/neko233-com/BlackEngine-extension-ScreenRecording", tag = "v0.2.0" }
+Audio = { git = "https://github.com/neko233-com/wang-audio", tag = "v0.7.0" }
+Video = { git_package = { origin = "https://github.com/neko233-com/BlackEngine-extension-ScreenRecording", tag = "video-v0.1.0", subdir = "video" } }
+Segment = { git_package = { origin = "https://github.com/neko233-com/BlackEngine-extension-ScreenRecording", tag = "clip-export-v0.1.0", subdir = "clip-export" } }
+Highlight = { git_package = { origin = "https://github.com/neko233-com/BlackEngine-extension-ScreenRecording", tag = "highlight-v0.1.0", subdir = "highlight" } }
+Distribution = { git_package = { origin = "https://github.com/neko233-com/BlackEngine-extension-ScreenRecording", tag = "distribution-v0.1.0", subdir = "distribution" } }
+Graph = { git_package = { origin = "https://github.com/neko233-com/BlackEngine", tag = "rendergraph-v0.1.0", subdir = "packages/BlackEngine-RenderGraph" } }
+Capture = { git_package = { origin = "https://github.com/neko233-com/BlackEngine", tag = "capture-tap-v0.2.1", subdir = "packages/BlackEngine-RenderGraph/capture-tap" } }
+Adapter = { git_package = { origin = "https://github.com/neko233-com/BlackEngine-extension-ScreenRecording", tag = "capture-adapter-v0.1.0", subdir = "capture-adapter" } }

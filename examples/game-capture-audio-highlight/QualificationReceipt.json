@@ -1,0 +1,123 @@
+{
+  "acquisitionSha256": "4af65cad9abe108daa8037a47dcbf2ae10418628aa265f50ceb9a7488514bcf5",
+  "files": [
+    {
+      "bytes": 20900,
+      "path": "source-mixed.avi",
+      "sha256": "887dcff27a21902401e1cd3b56ccce2b952954f44da7d5f4bb1f7167f65d63d9"
+    },
+    {
+      "bytes": 737,
+      "path": "source-mixed.json",
+      "sha256": "e0548dd3a80fdb841897b716a93231926deba9f8e54fbf9be1daef5e89632b15"
+    },
+    {
+      "bytes": 20900,
+      "path": "wbc-mixed.avi",
+      "sha256": "887dcff27a21902401e1cd3b56ccce2b952954f44da7d5f4bb1f7167f65d63d9"
+    },
+    {
+      "bytes": 737,
+      "path": "wbc-mixed.json",
+      "sha256": "e0548dd3a80fdb841897b716a93231926deba9f8e54fbf9be1daef5e89632b15"
+    },
+    {
+      "bytes": 20900,
+      "path": "native-mixed.avi",
+      "sha256": "887dcff27a21902401e1cd3b56ccce2b952954f44da7d5f4bb1f7167f65d63d9"
+    },
+    {
+      "bytes": 737,
+      "path": "native-mixed.json",
+      "sha256": "e0548dd3a80fdb841897b716a93231926deba9f8e54fbf9be1daef5e89632b15"
+    }
+  ],
+  "oracle": {
+    "avi_bytes": 20900,
+    "avi_sha256": "887dcff27a21902401e1cd3b56ccce2b952954f44da7d5f4bb1f7167f65d63d9",
+    "event_frames": [
+      10,
+      2400,
+      2401
+    ],
+    "jpeg_sha256": [
+      "f66ad000d83d664d43c7e6a35409f7812bda6de34d8f0a88fad6ec8c75e58bbe",
+      "f66ad000d83d664d43c7e6a35409f7812bda6de34d8f0a88fad6ec8c75e58bbe"
+    ],
+    "manifest_bytes": 737,
+    "manifest_sha256": "e0548dd3a80fdb841897b716a93231926deba9f8e54fbf9be1daef5e89632b15",
+    "pcm_bytes": 19200,
+    "pcm_sha256": "8ba629aa185bcf36d05e45848b444876e4a6240d1fd54640b494bdb891438d30"
+  },
+  "records": [
+    {
+      "exit": 0,
+      "name": "locked",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "ff2edeb5952420ac7732bf5892a71def234b53805e7d72125c75a0d17329cfb7"
+    },
+    {
+      "exit": 0,
+      "name": "strict",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "100dc08c8205380625eaa379eaafaa1f0aafd755154c66acecdc64adfd8c54ad"
+    },
+    {
+      "exit": 0,
+      "name": "source",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "093d7c491f6a830ca2a59c000d000fcef59e64d548fe4e47ddc5c0593ab96685"
+    },
+    {
+      "exit": 0,
+      "name": "source-oracle",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "6a4454029b9ad84e232a77f3e6ac76792e8ca2b61f6df9fe1b5231935bbede2d"
+    },
+    {
+      "exit": 0,
+      "name": "wbc",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "b7ad0d6a8e80292e5f19a778f2a7890b3a940da140ed0482bbbca1a718b5959a"
+    },
+    {
+      "exit": 0,
+      "name": "wbc-oracle",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "6a4454029b9ad84e232a77f3e6ac76792e8ca2b61f6df9fe1b5231935bbede2d"
+    },
+    {
+      "exit": 0,
+      "name": "native",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "45b1dbf5347d4407e01b2aef91bfba096b4b51dc0d609e923ce7a7debc59c3c9"
+    },
+    {
+      "exit": 0,
+      "name": "native-oracle",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "6a4454029b9ad84e232a77f3e6ac76792e8ca2b61f6df9fe1b5231935bbede2d"
+    },
+    {
+      "exit": 0,
+      "name": "marker",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "c75878632124fccd9ae9e6c428e3f8d4c367a9d1758e241d3529b9f567033caf"
+    }
+  ],
+  "scope": "test-only exact public Engine PCM source projection plus prior official 13-generation game capture graph; no named PCM module, physical device or external",
+  "sourceAuthority": "176bc24debc418eafb75dcfa08c6aea7edaf74c91c7795bba7b391d766bbf5f3",
+  "strict": {
+    "diagnostics": [],
+    "format": "wang-check/1",
+    "functions": 1027,
+    "modules": 46,
+    "ok": true,
+    "ownership": "strict"
+  },
+  "totals": {
+    "native": 1,
+    "source": 1,
+    "wbc": 1
+  }
+}

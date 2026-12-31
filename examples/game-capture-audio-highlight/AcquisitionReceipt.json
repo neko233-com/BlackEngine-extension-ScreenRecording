@@ -1,0 +1,146 @@
+{
+  "generations": [
+    {
+      "alias": "WangImage",
+      "commit": "978f85ecee029534fbc6a439889ff5a9a31a6683",
+      "generation": "07301547bb6310f974a2146832719bd942168b7712df3043c7befa98e3405895",
+      "tree": "91e8df3294b4b2f0cbaf83b8df50dfd5dd76a3f4"
+    },
+    {
+      "alias": "Audio",
+      "commit": "cb66f75b23b5c182a82de267ba1d7a4ccaaabc2d",
+      "generation": "24f20b9cf557ae16ded2bc33f7ea78aaf9ce90394c632e6b005f889b8a34328e",
+      "tree": "fac4139fdd237c2f35f6130a3f1ad219ca127591"
+    },
+    {
+      "alias": "Video",
+      "commit": "466f6117e8ff313fb4045e2a061973866ee324b1",
+      "generation": "4972bf5933af7523f0cf4e7ee7686ff6101c8b9ed57c2e7c32d4e4bebac574a4",
+      "tree": "eae54409649fad7cfe89daf12305ec573c7c0a24"
+    },
+    {
+      "alias": "GameRecording",
+      "commit": "29d35989d37a739c61eef687874e1cda41762fd8",
+      "generation": "4d79d0d64500be199a54e72ae3fb6a71ab106a078cab06695f2dc032ab09a47a",
+      "tree": "d170c61ba410aaaae267bae5e4a03eb1aca89f74"
+    },
+    {
+      "alias": "Distribution",
+      "commit": "c6ec4321b580896e78f78f5e63bd808117031393",
+      "generation": "51a0f1541d917d5beac8975bc1cdf026e65c73e52ee78140e5adaed2fa2f85d4",
+      "tree": "11e17171cbc8e32120e0e15a7373115bb85c8743"
+    },
+    {
+      "alias": "Av",
+      "commit": "b4ac7ef707a6b0d207f99723d2263844a941a1b1",
+      "generation": "6ef1f99ad8f6fe4812e59edd2bde0528be668a20c40071384d9cfccd368dc276",
+      "tree": "4e069c2504a8afccb5a36ea50edc07d96679d48d"
+    },
+    {
+      "alias": "Adapter",
+      "commit": "9bd1d5aae9a1c5ff71b2bc2014a363eab94df926",
+      "generation": "8c675aefdaa274eb32ced7241e4eda96c0e47e77f63b2596b32b5fb1d9e99068",
+      "tree": "17c432691c9c8396ab3f53fff6da3f6b8e86d27b"
+    },
+    {
+      "alias": "Capture",
+      "commit": "00f076cc78a10e550bf4ba0335fa0a7cd40ab9da",
+      "generation": "a4663d74bae6dad42a02fd9eb5d134d850b015361b0dd022e31ab96fa009b6fd",
+      "tree": "39f3c7ab2287488979cd8970f5875bea957a6582"
+    },
+    {
+      "alias": "Graph",
+      "commit": "bbf0a044d79efae27a9ee8a3a1170c95be8c83d3",
+      "generation": "a4ed08bde72e82923e09d703dd9c0ab48325e0b6f265f542807fdc35d8575a5a",
+      "tree": "483e54468593ace5162c961ed196d99e7ddd2b07"
+    },
+    {
+      "alias": "Highlight",
+      "commit": "cfccd6d448fe5000fa1e5b7a79135032dae132b9",
+      "generation": "ad144f79450c56af3d169ca570bab0687f24bacd47fa17a2711255d3a60dd5b4",
+      "tree": "c4b58a96dbee9f10fc4e343f425f638b72575126"
+    },
+    {
+      "alias": "WangJson",
+      "commit": "773cb30ac82968053c8108b3193bffce6f522b84",
+      "generation": "be6779fd758a5cae20b10ac1bf16be76f93ef8eefc5ef94dae52e2e3c49a4729",
+      "tree": "72bd2e48c1b635ea05495c81d2d1c179a5a4d806"
+    },
+    {
+      "alias": "Segment",
+      "commit": "dacfe37a0836043d6e396283f9a6af861ca98aad",
+      "generation": "e2e3070f19bcd7a96796fe6886c5a406d3ae1136d2e73c38e206427dff3afd65",
+      "tree": "3c1c57769de94630736632731cc8e5a733389330"
+    },
+    {
+      "alias": "ByteCodec",
+      "commit": "e5fda831df8bcdfb8f518cdf58fb2223ad042fce",
+      "generation": "f277c377680d3021395dd87cd313d0e9556ebfdc5920091d9980950a08d2012e",
+      "tree": "1a909979837d2c9de88f30d655c4e4b7edc52693"
+    }
+  ],
+  "lockSha256": "75fda6c4b9fbc1bd54682c9f7e35b8f0d6cda0a8e890802e1ef65ce0feef1cee",
+  "records": [
+    {
+      "exit": 0,
+      "name": "transitive",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "e3955367815578ce9651babab4631272b76ab76177c8f36b5f3d2d92a65395ae"
+    },
+    {
+      "exit": 0,
+      "name": "media",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "655e1a07f1f172adab936807c57a17dc0df4b818708fc9b5b1bd488c527b2a26"
+    },
+    {
+      "exit": 0,
+      "name": "root-audio",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "5bb3e31de99837986623710d433c256a6e9860f937d94ca3af39bc2ee4c18a15"
+    },
+    {
+      "exit": 0,
+      "name": "Video",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "be0aca6a82362ffc22f2a3f4284ebc8314745812208d1ffbbdaa5e7d6412a99c"
+    },
+    {
+      "exit": 0,
+      "name": "Segment",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "32958c4aa6b88905942da411ce9f0b18ff03f8e41d3a8b3b04ea58e552f41f2c"
+    },
+    {
+      "exit": 0,
+      "name": "Highlight",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "ff168377cb892449ff55686b219ce26b9303b52fe88350276dcf122285135454"
+    },
+    {
+      "exit": 0,
+      "name": "Distribution",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "b2754afa4bd24bb2b77ba45c386aa9895970b8b2bf12dd0869828bc2a58df53e"
+    },
+    {
+      "exit": 0,
+      "name": "Graph",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "ae1e2b7e48a73792955ba945da7bbf5f3b099585244504be65718790d928258c"
+    },
+    {
+      "exit": 0,
+      "name": "Capture",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "74d1b563076e1dee1288d70263966fa14d5015629d3bc25675d37cd4a115653c"
+    },
+    {
+      "exit": 0,
+      "name": "Adapter",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "ff2edeb5952420ac7732bf5892a71def234b53805e7d72125c75a0d17329cfb7"
+    }
+  ],
+  "sourceAuthority": "176bc24debc418eafb75dcfa08c6aea7edaf74c91c7795bba7b391d766bbf5f3"
+}

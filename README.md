@@ -90,3 +90,8 @@ wang test tests/ScreenRecording.test.wang --strict -j 1 --native
 ## Actual capture-to-local-highlight composition
 
 [Capture-to-highlight composition](https://github.com/neko233-com/BlackEngine-extension-ScreenRecording/tree/be11e784de3087435821ceca0dcd13abd7b08f99/examples/game-capture-highlight) independently installed 13 exact stable source graph, actual Linux strict883/44 and representative 1×3, two padded synthetic HUD leases copy-before-release, marked post-roll local new-only AVI1552/manifest722 exact across modes, no overwrite or stale rearm. First isolated Graph seed failed before runtime; actual direct official app Graph lock then separate Capture/Adapter resolved, no manual lock. No physical GPU/device, user media, audio or external share.
+
+
+## Actual synthetic game audio and capture to local highlight
+
+[Developer-only audiovisual composition](examples/game-capture-audio-highlight/README.md) first-run official Wang1.0.11 Mac ARM64 strict1027/46, 1×3 and independent RIFF/PCM all green: existing 13-generation handler graph plus exact **test-only** public Engine PCM source projection (not a named installed mixer). Two HUD frames and two stock mixer stereo 2400-frame blocks at common 20fps/48k cadence; local new-only AVI20900B/manifest737B exact across modes, PCM19200B and two previous JPEG payloads exact. Gap/stale/no-clobber controls; no product vendoring, physical capture, mic, live service or external publication.

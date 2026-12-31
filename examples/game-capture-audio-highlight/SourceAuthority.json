@@ -1,0 +1,13 @@
+{
+  "EngineAuthority.json": "da649a97d63a3b1ccc0a705516a6d9c2cf5d1f1b0911de6074a8e11d66525784",
+  "GraphAuthority.json": "a88308958815b66a7f7e0519df24150f7f473c38e5ec09161739f4dcea287d74",
+  "Main.wang": "68b46d5bb09e8bf28a262cae59fb58145eaf15e1e13998fbdc675b014a82a8a0",
+  "PriorVideoOnly.avi": "cb2547ee46726874109b66a7a84607d620eea00b553753e206c9ee2a119695a5",
+  "Verify.py": "f72cc243a1edf9b02dd0821aabedb3804eafb9f2ace247886dedb3b5fef32d5b",
+  "blackengine-module.toml": "ace1da58116284a0a49788b092116836c8875ce73b698b1ba25a6e4b574ed5d2",
+  "src/audio/AudioSystem.wang": "a822f6a78a1e62dff285f602feb9cf4b945cb6c73cab6808d14e57aab9f6fb0f",
+  "src/audio/Mixer.wang": "386c74a1ad99ac7806aa11818396bbe2a21b2d4605572fc8eaaceb6337ab5bbe",
+  "wang-toolchain.toml": "393ee1301547e9c5fb952f9daa9531eef91db7ae57c2796e5238b7bf45282af3",
+  "wang.lock": "75fda6c4b9fbc1bd54682c9f7e35b8f0d6cda0a8e890802e1ef65ce0feef1cee",
+  "wang.toml": "40befdba1c16c91b53d397ecdf36d965fa3c5a2e99da3d014dc25ae1ee04e174"
+}

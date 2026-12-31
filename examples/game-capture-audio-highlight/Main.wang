@@ -1,0 +1,72 @@
+import Capture;
+import Graph;
+import Adapter;
+import GameRecording;
+import Distribution;
+import Highlight;
+import Segment;
+import Video;
+import FileSystem;
+import "src/audio/AudioSystem.wang" as EnginePcm;
+
+fn Plan()->Graph.Plan{const g=Graph.New();Assert(g.Target("scene","rgba8",2,2));Assert(g.Pass("draw",false));Assert(g.Write("draw","scene"));Assert(Capture.AddCaptureCopy(g,"capture","scene"));return Graph.Compile(g,1024);}
+fn Pixels()->bytes{const p=Bytes.New(128);const a=Crypto.HexDecodeBytes("010203ff112233ff");const b=Crypto.HexDecodeBytes("778899ff99aa11ff");for i in 0..8{p[i]=a[i];p[64+i]=b[i];}for i in 8..64{p[i]=171;p[64+i]=205;}return p;}
+fn RawWitness(pcm:List<int64>,block:int32)->bytes{
+    Assert(pcm.Len()==9600);const result=Bytes.New(19200);
+    for i in 0..2400{
+        var expected:int64=0;
+        if(block==0&&i==10){expected= -16384;}
+        if(block==1&&i==0){expected=16384;}
+        if(block==1&&i==1){expected= -32768;}
+        var bits=expected;if(bits<0){bits+=65536;}
+        for ch in 0..2{
+            const at=i*4+ch*2;const out=i*8+ch*4;
+            Assert(pcm.Get(at)==bits%256&&pcm.Get(at+1)==bits/256);
+            // Q31LE = exact signed PCM16LE << 16; low two bytes zero, sign bit preserved.
+            result[out+2]=pcm.Get(at) as int32;result[out+3]=pcm.Get(at+1) as int32;
+        }
+    }
+    return result;
+}
+@Test fn ExactCaptureAudioHighlight(){
+ for mode in 0..2{
+    const plan=Plan();const tap=Capture.Resolve(plan,17,7,Capture.HudFeed,"capture","scene",64,128);Assert(tap.Ok&&tap.Stride==64);
+    const session=Capture.Open(plan,tap,9,8000000,20,1,2,256);AssertEq(session.State(),1);
+    const record=GameRecording.Create(3,128,2,19200,false,38784);Assert(record.Ready&&record.Arm(9,7,8000000,GameRecording.HudFeed,"OwnGame/CaptureAudio"));
+    const m=Distribution.Create(Distribution.LocalHighlight,9,7,8000000,GameRecording.HudFeed,"OwnGame/CaptureAudio");Assert(m.Ready);
+    const mixer=EnginePcm.AudioNew(1,2400);const samples:List<int64> = List.New();
+    for i in 0..4800{var x:int64=0;if(i==10){x= -16384;}if(i==2400){x=16384;}if(i==2401){x= -32768;}samples.Push(x);}
+    Assert(EnginePcm.AudioLoadClip(mixer,1,48000,samples)==1&&EnginePcm.AudioLastCode(mixer)==EnginePcm.AudioOkCode());Assert(EnginePcm.AudioPlay(mixer,1,1,false)>=0);
+    const a=session.Reserve(tap,9,8000010);Assert(a.Ok&&a.PtsUs==0&&a.DurationUs==50000&&session.Submitted(a,10)&&session.Terminal(a,10,true,128));
+    const first=session.Acquire(17,9);const p=Pixels();Assert(first.Ok&&session.ValidateLease(first)&&Adapter.Submit(session,first,record,17,"OwnGame/CaptureAudio",8000000,p).Ok);p[0]=255;p[64]=255;Assert(session.Release(first)&&!session.ValidateLease(first));
+    const raw0=RawWitness(EnginePcm.AudioMix(mixer,2400),0);
+    Assert(!record.SubmitAudio(GameRecording.GameAudio,8,7,1,10,0,2400,2,raw0).Ok&&record.Retained(GameRecording.GameAudio)==0);
+    Assert(record.SubmitAudio(GameRecording.GameAudio,9,7,1,10,0,2400,2,raw0).Ok);raw0[82]=255;
+    Assert(m.Mark(record,50000,50000,50000,4,38656,"CaptureAudioHighlight"));Assert(!m.Take(record,100000).Ok&&m.Error()=="PostRollIncomplete");
+    const b=session.Reserve(tap,9,8050010);Assert(b.Ok&&b.PtsUs==50000&&b.DurationUs==50000&&session.Submitted(b,20)&&session.Terminal(b,20,true,128));
+    const second=session.Acquire(17,9);const q=Pixels();Assert(second.Ok&&Adapter.Submit(session,second,record,17,"OwnGame/CaptureAudio",8000000,q).Ok&&session.ValidateLease(second));q[0]=255;q[64]=255;Assert(session.Release(second)&&!session.ValidateLease(second)&&session.Stop(17,9)&&session.Close(17,9));
+    const raw1=RawWitness(EnginePcm.AudioMix(mixer,2400),1);
+    var start:int64=2400;if(mode==1){start=2401;}
+    const sub=record.SubmitAudio(GameRecording.GameAudio,9,7,2,50010,start,2400,2,raw1);Assert(sub.Ok&&sub.MissingAudioFrames==(mode as int64));raw1[2]=255;
+    Assert(EnginePcm.AudioMixCalls(mixer)==2&&EnginePcm.AudioSamplesMixed(mixer)==4800);
+    const clip=m.Take(record,100000);Assert(clip.Ok&&!clip.Truncated&&clip.Count==4&&clip.ByteCount==38656);
+    const v0=clip.ReadAt(0);const a0=clip.ReadAt(1);const v1=clip.ReadAt(2);const a1=clip.ReadAt(3);
+    Assert(v0.Track==GameRecording.Video&&v0.PtsUs==0&&v0.DurationUs==50000&&v0.Data[0]==1&&v0.Data[64]==119);
+    Assert(v1.Track==GameRecording.Video&&v1.PtsUs==50000&&v1.DurationUs==50000&&v1.Data[0]==1&&v1.Data[64]==119);
+    Assert(a0.Track==GameRecording.GameAudio&&a0.PtsUs==0&&a0.DurationUs==50000&&a0.FirstFrame==0&&a0.AudioFrames==2400&&a0.Data[82]==0&&a0.Data[83]==192);
+    Assert(a1.Track==GameRecording.GameAudio&&a1.FirstFrame==start&&a1.AudioFrames==2400&&a1.DurationUs==50000&&a1.Data[2]==0&&a1.Data[3]==64&&a1.Data[11]==128);
+    const c=new Segment.SegmentConfig{FirstSequence:1,FrameCount:2,Width:2,Height:2,Stride:64,CropX:0,CropY:0,CropWidth:1,CropHeight:2,FpsNumerator:20,FpsDenominator:1,Quality:90,MatteRgb:0,MaxRawBytes:65536,MaxJpegBytes:4096,MaxOutputBytes:32768,MaxMcusPerFrame:1,AudioMode:Video.WithPcm16,AudioChannels:2,AllowFractionalTailTrim:false};
+    var media="mixed.avi";var meta="mixed.json";if(mode==1){media="gap.avi";meta="gap.json";}
+    const recipe=new Highlight.Recipe{SessionGeneration:9,SourceGeneration:7,SourceId:"OwnGame/CaptureAudio",EpochCaptureUs:8000000,FeedKind:GameRecording.HudFeed,Orientation:Highlight.Portrait,Title:"Capture audio replay",Subtitle:"",MediaLeaf:media};
+    const receipt=m.PublishLocal(clip,c,recipe,meta);
+    if(mode==0){
+        Assert(receipt.Ok&&receipt.MediaCreated&&receipt.ManifestCreated&&clip.Remaining()==4);
+        const original=FileSystem.read_byte_buf(meta);
+        const again=Distribution.Create(Distribution.LocalHighlight,9,7,8000000,GameRecording.HudFeed,"OwnGame/CaptureAudio");Assert(again.Mark(record,50000,50000,50000,4,38656,"CaptureAudioHighlight"));
+        const same=again.Take(record,100000);Assert(same.Ok);const refused=again.PublishLocal(same,c,recipe,meta);Assert(!refused.Ok&&!refused.MediaCreated&&!refused.ManifestCreated&&same.Remaining()==4);
+        AssertEq(Crypto.HexEncode(FileSystem.read_byte_buf(meta)),Crypto.HexEncode(original));AssertEq(Highlight.DigestAtomicMedia(FileSystem.read_byte_buf(media)),receipt.MediaSha256);
+    }else{Assert(!receipt.Ok&&!receipt.MediaCreated&&!receipt.ManifestCreated&&receipt.Error=="AudioContinuity"&&clip.Remaining()==4&&!FileSystem.exists(media)&&!FileSystem.exists(meta));}
+    Assert(record.Stop(9)&&record.Arm(11,8,9000000,GameRecording.HudFeed,"OwnGame/CaptureAudio"));Assert(!record.SubmitAudio(GameRecording.GameAudio,9,7,3,100010,4800,2400,2,raw1).Ok&&record.Retained(GameRecording.GameAudio)==0);Assert(record.Stop(11));
+ }
+}
+fn main(){Io.Println("game-capture-audio-highlight-projection-ok");}

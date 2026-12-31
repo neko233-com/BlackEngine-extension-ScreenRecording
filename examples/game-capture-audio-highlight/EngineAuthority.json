@@ -1,0 +1,21 @@
+{
+  "base": "1558e4e68275c2cbeeebab86e145c3b45819e302",
+  "rows": [
+    {
+      "bytes": 29012,
+      "closure": true,
+      "git_blob": "7fb5e0859f828ad9d62f2e3c34308c09e9bb602c",
+      "path": "src/audio/AudioSystem.wang",
+      "sha256": "a822f6a78a1e62dff285f602feb9cf4b945cb6c73cab6808d14e57aab9f6fb0f"
+    },
+    {
+      "bytes": 16420,
+      "closure": true,
+      "git_blob": "bf403bd64477370ff1cf87d16cf69ac3dca561a7",
+      "path": "src/audio/Mixer.wang",
+      "sha256": "386c74a1ad99ac7806aa11818396bbe2a21b2d4605572fc8eaaceb6337ab5bbe"
+    }
+  ],
+  "scope": "test-only exact public Engine source projection; no separately installed PCM mixer module",
+  "tree": "4bc6c57d9acc8bcc2c743fa51954e71f0d5356e0"
+}

@@ -1,0 +1,168 @@
+[
+  {
+    "alias": "ByteCodec",
+    "branch": "main",
+    "commit": "e5fda831df8bcdfb8f518cdf58fb2223ad042fce",
+    "files": {
+      "wang.toml": "9a2f88109ef0d7003850881fef5892feccb168bf18d5c789400c05e09a11d620"
+    },
+    "git": "https://github.com/neko233-com/wang-bytes",
+    "tree": "1a909979837d2c9de88f30d655c4e4b7edc52693"
+  },
+  {
+    "alias": "WangJson",
+    "branch": "main",
+    "commit": "773cb30ac82968053c8108b3193bffce6f522b84",
+    "files": {
+      "wang.toml": "d2a0ab65258d329b6893df301d917331340ae164490241f040dd012c34e02d97"
+    },
+    "git": "https://github.com/neko233-com/wang-json",
+    "tree": "72bd2e48c1b635ea05495c81d2d1c179a5a4d806"
+  },
+  {
+    "alias": "Av",
+    "commit": "b4ac7ef707a6b0d207f99723d2263844a941a1b1",
+    "git": "https://github.com/neko233-com/wang-av",
+    "tag": "v0.5.0",
+    "tree": "4e069c2504a8afccb5a36ea50edc07d96679d48d"
+  },
+  {
+    "alias": "WangImage",
+    "commit": "978f85ecee029534fbc6a439889ff5a9a31a6683",
+    "git": "https://github.com/neko233-com/wang-image",
+    "tag": "v0.3.0",
+    "tree": "91e8df3294b4b2f0cbaf83b8df50dfd5dd76a3f4"
+  },
+  {
+    "alias": "GameRecording",
+    "commit": "29d35989d37a739c61eef687874e1cda41762fd8",
+    "files": {
+      "src/ScreenRecording.wang": "d6ad1b484eca845bd1880559b71b6dbc1116f3120f4e8817c29e92bd1e0e38c3"
+    },
+    "git": "https://github.com/neko233-com/BlackEngine-extension-ScreenRecording",
+    "tag": "v0.2.0",
+    "tree": "d170c61ba410aaaae267bae5e4a03eb1aca89f74"
+  },
+  {
+    "alias": "Audio",
+    "commit": "cb66f75b23b5c182a82de267ba1d7a4ccaaabc2d",
+    "files": {
+      "src/Audio.wang": "89c5e27b2dfbd6aeaf69f678e63c6830a0147a557aef48f5b77d35372822c0a3"
+    },
+    "git": "https://github.com/neko233-com/wang-audio",
+    "tag": "v0.7.0",
+    "tree": "fac4139fdd237c2f35f6130a3f1ad219ca127591"
+  },
+  {
+    "alias": "Video",
+    "commit": "466f6117e8ff313fb4045e2a061973866ee324b1",
+    "files": {
+      "video/.agents/skills/blackengine-screen-video/SKILL.md": "4e2a205019d9da2316b8680f44f452ee269ea533e19af3db4ffa5d100bc0271c",
+      "video/AGENTS.md": "ec9182e541659701681d01ff320bd81993698b00610a00a22123f77b7ed6195c",
+      "video/README.md": "ffb6fef4485875bbb6aa918f6faf78ab203c0a0c4f2bf914a47fdaf0f7aebe4d",
+      "video/blackengine-module.toml": "ace1da58116284a0a49788b092116836c8875ce73b698b1ba25a6e4b574ed5d2",
+      "video/src/ScreenVideo.wang": "5bf9781ba4ad6f68305989b8074a7c93f9c89c3554ef8c6dbcfc82f346ea324d",
+      "video/tests/ScreenVideo.test.wang": "955204a8d23e0cba19706849deed5ae8d80ab3aa8c485532e92ba21ff300b3f6",
+      "video/tests/fixtures/VerifyAvi.py": "abbffb2dabf000980aebf6c0bc6f83898a0f14975ba3c62518c223214b19294c",
+      "video/wang-toolchain.toml": "393ee1301547e9c5fb952f9daa9531eef91db7ae57c2796e5238b7bf45282af3",
+      "video/wang.lock": "86cfc449162204b1a4cb48f4920e8d03dac29eb1e1d2366f0e133de032910f75",
+      "video/wang.toml": "01be3fe4a400f11786c0df748c351504ad1b8e264038e4ed250299ad35200fe0"
+    },
+    "git": "https://github.com/neko233-com/BlackEngine-extension-ScreenRecording",
+    "subdir": "video",
+    "tag": "video-v0.1.0",
+    "tree": "eae54409649fad7cfe89daf12305ec573c7c0a24"
+  },
+  {
+    "alias": "Segment",
+    "commit": "dacfe37a0836043d6e396283f9a6af861ca98aad",
+    "files": {
+      "clip-export/README.md": "de0bdd218d3d3e3f73c265c3c00550852b0070873c8b1602893815a9cfeeb483",
+      "clip-export/blackengine-module.toml": "ace1da58116284a0a49788b092116836c8875ce73b698b1ba25a6e4b574ed5d2",
+      "clip-export/src/ClipExport.wang": "642835ca9e09de6c80bc006b4aed6f35211c38c204ef29e6c918ca7512549ef2",
+      "clip-export/tests/ClipExport.test.wang": "5adde50faac6f20f05d8b51c2ce944ed07e55cc38628a5bbe8be22100c40d4dc",
+      "clip-export/tests/fixtures/VerifySegment.py": "dc31da9f18c1c4dc25567074f4d9402f330f0422711262e2966007ac9942fc44",
+      "clip-export/wang-toolchain.toml": "393ee1301547e9c5fb952f9daa9531eef91db7ae57c2796e5238b7bf45282af3",
+      "clip-export/wang.lock": "000b1219bcc35a3268066f266f07b9b801c6e87866d29b7db872d4f5003a666d",
+      "clip-export/wang.toml": "22bd0c3ced0793b258280e2f3c01647ccfc5251828e08a8b4582f2d3d079536d"
+    },
+    "git": "https://github.com/neko233-com/BlackEngine-extension-ScreenRecording",
+    "subdir": "clip-export",
+    "tag": "clip-export-v0.1.0",
+    "tree": "3c1c57769de94630736632731cc8e5a733389330"
+  },
+  {
+    "alias": "Highlight",
+    "commit": "cfccd6d448fe5000fa1e5b7a79135032dae132b9",
+    "files": {
+      "highlight/blackengine-module.toml": "ace1da58116284a0a49788b092116836c8875ce73b698b1ba25a6e4b574ed5d2",
+      "highlight/src/Highlight.wang": "6a2efb7b119698e96c2958f01fb90300fac6887ae64ab1df1fecda9448359ef6",
+      "highlight/wang-toolchain.toml": "393ee1301547e9c5fb952f9daa9531eef91db7ae57c2796e5238b7bf45282af3",
+      "highlight/wang.lock": "cf14d8acfa841fe00f2dcabb6a8da20286efa77f49177abbc6b17a71316e2870",
+      "highlight/wang.toml": "add782c57ac3573d3545d1254c916104f325c89d9d1e7f5dce26e529bfd42bcc"
+    },
+    "git": "https://github.com/neko233-com/BlackEngine-extension-ScreenRecording",
+    "subdir": "highlight",
+    "tag": "highlight-v0.1.0",
+    "tree": "c4b58a96dbee9f10fc4e343f425f638b72575126"
+  },
+  {
+    "alias": "Distribution",
+    "commit": "c6ec4321b580896e78f78f5e63bd808117031393",
+    "files": {
+      "distribution/AGENTS.md": "02b0860059fb1be6d93a648cb8f907ec14e943d0a075a403482f8699706f9077",
+      "distribution/README.md": "0206933a538af2dfe6c1613d773abd7efff3dbed31a7262a6a8b986cc5d7d2b6",
+      "distribution/blackengine-module.toml": "ace1da58116284a0a49788b092116836c8875ce73b698b1ba25a6e4b574ed5d2",
+      "distribution/src/Distribution.wang": "b62f39625c279dcbcb93f9d388ad23ab3e401735e52b437af919916806fb76f9",
+      "distribution/tests/Distribution.test.wang": "b03acfb8060fcade47170381eafd0ef71531b78735eb6c6a0b3565fe41ce0913",
+      "distribution/wang-toolchain.toml": "393ee1301547e9c5fb952f9daa9531eef91db7ae57c2796e5238b7bf45282af3",
+      "distribution/wang.lock": "36befdfd4a448b88c91364f8d4f64381003f55c50f4aa292a8a6fa36d023641e",
+      "distribution/wang.toml": "136ac52efdd78f75be8f1de19635b246bf8275a14c15e639b83234176f0106b7"
+    },
+    "git": "https://github.com/neko233-com/BlackEngine-extension-ScreenRecording",
+    "subdir": "distribution",
+    "tag": "distribution-v0.1.0",
+    "tree": "11e17171cbc8e32120e0e15a7373115bb85c8743"
+  },
+  {
+    "alias": "Graph",
+    "commit": "bbf0a044d79efae27a9ee8a3a1170c95be8c83d3",
+    "files": {
+      "packages/BlackEngine-RenderGraph/src/RenderGraph.wang": "82cceb6955779a3e231c6cfe90d72bf5f0767850d9f682e4288e600067ea500d"
+    },
+    "git": "https://github.com/neko233-com/BlackEngine",
+    "subdir": "packages/BlackEngine-RenderGraph",
+    "tag": "rendergraph-v0.1.0",
+    "tree": "483e54468593ace5162c961ed196d99e7ddd2b07"
+  },
+  {
+    "alias": "Capture",
+    "commit": "00f076cc78a10e550bf4ba0335fa0a7cd40ab9da",
+    "files": {
+      "packages/BlackEngine-RenderGraph/capture-tap/src/CaptureTap.wang": "016eb4bd7f29ce729d19562c0e858983115a9d00602bb904cef9ebe4c23e1d89"
+    },
+    "git": "https://github.com/neko233-com/BlackEngine",
+    "subdir": "packages/BlackEngine-RenderGraph/capture-tap",
+    "tag": "capture-tap-v0.2.1",
+    "tree": "39f3c7ab2287488979cd8970f5875bea957a6582"
+  },
+  {
+    "alias": "Adapter",
+    "commit": "9bd1d5aae9a1c5ff71b2bc2014a363eab94df926",
+    "files": {
+      "capture-adapter/.agents/skills/blackengine-capture-recorder/SKILL.md": "45ebf1a25806f3efe71d2aed0355b158c18117af82a1751274c67b55c474f535",
+      "capture-adapter/AGENTS.md": "dcab20aced17b5173b6a2a75f448d830a7916ee5f2cd1d5938a9a23380074274",
+      "capture-adapter/README.md": "42fc33447772e2c481947daa757a7e574865b68afc5e64e772f42e5fb2e9aa54",
+      "capture-adapter/blackengine-module.toml": "ace1da58116284a0a49788b092116836c8875ce73b698b1ba25a6e4b574ed5d2",
+      "capture-adapter/src/CaptureRecorder.wang": "12f6c491ca11b954e58ba32b75f79509e44e97a51017988ea11e8bdfce195679",
+      "capture-adapter/tests/CaptureRecorder.test.wang": "acbf7145621a86000def6f6864eea0cef0bdd79539689f146e41c8e1f70fc63f",
+      "capture-adapter/wang-toolchain.toml": "393ee1301547e9c5fb952f9daa9531eef91db7ae57c2796e5238b7bf45282af3",
+      "capture-adapter/wang.lock": "d8e5fa512f47bd976fe7500cab0131ebd1c3efa16ef81f3f2a4b86467fe76ea6",
+      "capture-adapter/wang.toml": "7739e79451df1a8252d8c4e82ad38e8fb216f719186151bd9b3f5424ca743c90"
+    },
+    "git": "https://github.com/neko233-com/BlackEngine-extension-ScreenRecording",
+    "subdir": "capture-adapter",
+    "tag": "capture-adapter-v0.1.0",
+    "tree": "17c432691c9c8396ab3f53fff6da3f6b8e86d27b"
+  }
+]
