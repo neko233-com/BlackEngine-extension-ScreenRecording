@@ -8,3 +8,11 @@ EpochCaptureUs; audio retains exact firstFrame/frames at 48kHz Q31LE.
 No OS permission claims, real capture, network, external publishing or
 unverified encoder fallback. Scope actual tests honestly; never skip red
 backends or old platform gates. Keep synthetic fixture sizes tiny.
+
+For new cadence work, use the exact qualified Wang 1.1.0 target; the current
+historical sidecar must not be silently repinned or treated as an installed
+1.1.0 qualification. Preserve rational timestamp boundaries, checked integer
+ranges, dedicated serial Recorder ownership and commit-only pacing. No
+timer sleep, fabricated frames or claim of physical capture cadence. Source,
+scripts, fixtures and docs must account for LF/CRLF and final-newline choices;
+preserve declared Git text endings and binary bytes.

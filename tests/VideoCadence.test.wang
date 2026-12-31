@@ -1,0 +1,89 @@
+import "../src/ScreenRecording.wang" as Recording;
+
+fn CheckFrame(time:int64,numerator:int32,denominator:int32,sequence:int64,pts:int64,duration:int64){
+    const frame=Recording.ResolveVideoCadence(time,numerator,denominator);
+    Assert(frame.Ok);AssertEq(frame.Sequence,sequence);
+    AssertEq(frame.PtsUs,pts);AssertEq(frame.DurationUs,duration);
+}
+fn Pixels(seed:int32)->bytes{
+    const data=Bytes.New(16);
+    for i in 0..16{data[i]=seed+i;}
+    return data;
+}
+fn Config(session:int64,source:int64,epoch:int64,numerator:int32,denominator:int32)->Recording.VideoCadenceConfig{
+    return new Recording.VideoCadenceConfig{SessionGeneration:session,SourceGeneration:source,SourceId:"Game/Cadence",
+        FeedKind:Recording.CleanFeed,EpochCaptureUs:epoch,RateNumerator:numerator,RateDenominator:denominator};
+}
+
+@Test
+fn RationalBoundsAndNoCumulativeRounding(){
+    CheckFrame(0,30000,1001,1,0,33366);
+    CheckFrame(33365,30000,1001,1,0,33366);
+    CheckFrame(33366,30000,1001,2,33366,33367);
+    CheckFrame(66733,30000,1001,3,66733,33367);
+    CheckFrame(100100,30000,1001,4,100100,33366);
+    CheckFrame(1001000000,30000,1001,30001,1001000000,33366);
+    CheckFrame(16683,60000,1001,2,16683,16683);
+    CheckFrame(4166,240,1,2,4166,4167);
+    CheckFrame(1000000,1,1,2,1000000,1000000);
+}
+
+@Test
+fn CadenceAdmissionSkipAndRetryPreserveRecorderOwnership(){
+    const record=Recording.Create(2,16,1,16,false,48);
+    Assert(record.Ready&&record.Arm(1,7,1000,Recording.CleanFeed,"Game/Cadence"));
+    const pacer=Recording.CreateVideoCadencePacer(record,Config(1,7,1000,30000,1001));
+    Assert(pacer.Ready);
+    const first=pacer.Submit(record,0,2,2,8,Pixels(10));
+    Assert(first.Code==Recording.CadenceSubmitted&&first.Sequence==1&&first.PtsUs==0&&first.DurationUs==33366&&first.SkippedGridFrames==0&&!first.DroppedOldest);
+    const early=pacer.Submit(record,33365,2,2,8,Pixels(20));
+    Assert(early.Code==Recording.CadenceNotDue&&pacer.LastSubmittedSequence()==1&&record.Retained(Recording.Video)==1);
+    const bad=pacer.Submit(record,33366,2,2,7,Pixels(20));
+    Assert(bad.Code==Recording.CadenceRefused&&bad.Error=="FrameFormat");
+    AssertEq(pacer.LastSubmittedSequence(),1);
+    const second=pacer.Submit(record,33366,2,2,8,Pixels(20));
+    Assert(second.Code==Recording.CadenceSubmitted&&second.Sequence==2&&second.PtsUs==33366&&second.DurationUs==33367&&!second.DroppedOldest);
+    const late=pacer.Submit(record,100100,2,2,8,Pixels(30));
+    Assert(late.Code==Recording.CadenceSubmitted&&late.Sequence==4&&late.PtsUs==100100&&late.SkippedGridFrames==1&&late.DroppedOldest);
+    AssertEq(pacer.LastSubmittedSequence(),4);
+    AssertEq(record.Dropped(Recording.Video),1);AssertEq(record.MissingSequence(Recording.Video),1);
+    const clip=record.Snapshot(1,0,200000,2,32,"cadence");
+    Assert(clip.Ok&&clip.Count==2&&clip.ReadAt(0).Sequence==2&&clip.ReadAt(1).Sequence==4);
+    AssertEq(clip.ReadAt(1).Data[0],30);AssertEq(clip.ReadAt(1).MissingSequence,1);
+    const backward=pacer.Submit(record,99999,2,2,8,Pixels(40));
+    Assert(backward.Code==Recording.CadenceRefused&&backward.Error=="Timestamp");
+    // A deliberate direct writer advances the existing Recorder cursor.
+    Assert(record.SubmitVideo(1,7,5,133466,133466,33367,2,2,8,Pixels(40)).Ok);
+    const mixed=pacer.Submit(record,166833,2,2,8,Pixels(50));
+    Assert(mixed.Code==Recording.CadenceRefused&&mixed.Error=="CursorChanged");
+    AssertEq(pacer.LastSubmittedSequence(),4);AssertEq(record.Screenshot(1,0,0,2,2).Sequence,5);
+    Assert(!Recording.CreateVideoCadencePacer(record,Config(1,7,1000,60,1)).Ready);
+    Assert(record.Stop(1)&&record.Arm(2,8,2000,Recording.CleanFeed,"Game/Cadence"));
+    AssertEq(pacer.Submit(record,0,2,2,8,Pixels(60)).Error,"StaleSource");
+    AssertEq(record.Retained(Recording.Video),0);
+}
+
+@Test
+fn InvalidRateAndSignedClockBoundaryRefuseWithoutOverflow(){
+    Assert(!Recording.ResolveVideoCadence(-1,60,1).Ok);
+    Assert(!Recording.ResolveVideoCadence(0,0,1).Ok);
+    Assert(!Recording.ResolveVideoCadence(0,60,0).Ok);
+    Assert(!Recording.ResolveVideoCadence(0,60,1002).Ok);
+    Assert(!Recording.ResolveVideoCadence(0,241,1).Ok);
+    Assert(!Recording.ResolveVideoCadence(0,1,2).Ok);
+    Assert(!Recording.ResolveVideoCadence(9223372036854775807,240,1).Ok);
+    CheckFrame(9223372036853000000,1,1,9223372036854,9223372036853000000,1000000);
+    const record=Recording.Create(1,16,1,16,false,32);
+    Assert(record.Ready&&record.Arm(1,7,1000,Recording.CleanFeed,"Game/Cadence"));
+    Assert(!Recording.CreateVideoCadencePacer(record,Config(1,7,1000,241,1)).Ready);
+    Assert(!Recording.CreateVideoCadencePacer(record,Config(1,7,999,60,1)).Ready);
+    AssertEq(record.Retained(Recording.Video),0);
+    const pacer=Recording.CreateVideoCadencePacer(record,Config(1,7,1000,60,1));
+    const other=Recording.CreateVideoCadencePacer(record,Config(1,7,1000,60,1));
+    Assert(pacer.Ready&&other.Ready);
+    const firstLate=pacer.Submit(record,50000,2,2,8,Pixels(70));
+    Assert(firstLate.Code==Recording.CadenceSubmitted&&firstLate.Sequence==4&&firstLate.PtsUs==50000&&firstLate.SkippedGridFrames==3);
+    AssertEq(record.MissingSequence(Recording.Video),3);
+    AssertEq(other.Submit(record,66666,2,2,8,Pixels(80)).Error,"CursorChanged");
+    AssertEq(other.LastSubmittedSequence(),0);
+}

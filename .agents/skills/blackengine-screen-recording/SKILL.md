@@ -42,3 +42,14 @@ or external upload, no multi-file atomicity.
 ## Actual capture-to-local-highlight composition
 
 [Capture-to-highlight composition](https://github.com/neko233-com/BlackEngine-extension-ScreenRecording/tree/be11e784de3087435821ceca0dcd13abd7b08f99/examples/game-capture-highlight) independently installed 13 exact stable source graph, actual Linux strict883/44 and representative 1×3, two padded synthetic HUD leases copy-before-release, marked post-roll local new-only AVI1552/manifest722 exact across modes, no overwrite or stale rearm. First isolated Graph seed failed before runtime; actual direct official app Graph lock then separate Capture/Adapter resolved, no manual lock. No physical GPU/device, user media, audio or external share.
+
+## Exact caller-clocked cadence (scoped actual)
+Use ResolveVideoCadence for rational 1–240 fps grid metadata and
+CreateVideoCadencePacer for one dedicated serial Recorder video writer, newly
+armed at its empty cursor, with exact source/feed/session/epoch. Submit early
+returns NotDue without copying; late chooses current interval and records
+source sequence skips, separate from replay eviction. Commit pacer sequence
+only after Recorder accepts; stale/mixed writer refuses. Same Recorder object
+and nonreused session/source identity are caller responsibilities. Audio clock
+unchanged. Validate on the exact current Wang 1.1.0 target, not the historical
+sidecar; installed consumer and physical cadence remain separate. Actual official Mac ARM64 Wang 1.1.0 strict98/3/0 and selected Source/WBC/native3 each (9 actual executions), exact new source/test receipts in README. Historical package/sidecar/old tests unchanged. No timer, wall-clock claim, frame synthesis, codec or network.

@@ -179,6 +179,13 @@ pub class Recorder {
             (payload.Len() as int64)!=(stride as int64)*(height as int64)||durationUs>1000000){return Refused("FrameFormat");}
         return self.Admit(Video,session,source,sequence,captureUs,ptsUs,durationUs,width,height,stride,0,payload);
     }
+    // Narrow read-only cursor witness for a dedicated cadence owner. A
+    // direct video writer that advances this cursor retires that pacing
+    // attempt; the cadence owner must not mix writers in one session.
+    pub fn MatchesVideoSubmissionCursor(session:int64,source:int64,sequence:int64)->bool{
+        return self.Ready&&self.Active&&session==self.Session&&source==self.Source&&
+            sequence>=0&&self.Lanes.Get(2)==sequence;
+    }
     // Q31LE interleaved mono/stereo, exact 48kHz sample frame index.
     pub fn SubmitAudio(track:int32,session:int64,source:int64,sequence:int64,captureUs:int64,
                         firstFrame:int64,frames:int32,channels:int32,payload:bytes)->SubmitReceipt{
@@ -276,4 +283,113 @@ pub fn Create(videoSlots:int32,videoBytes:int32,audioSlots:int32,audioBytes:int3
     var error="";if(!valid){error="Capacity";}
     return new Recorder{Ready:valid,Error:error,VideoSlots:videoSlots,VideoBytes:videoBytes,AudioSlots:audioSlots,AudioBytes:audioBytes,
         MicEnabled:micEnabled,Storage:Bytes.New(total as int32),Headers:headers,Lanes:lanes,Session:0,Source:0,SourceName:"",EpochUs:0,Feed:0,Active:false};
+}
+
+
+// Exact, caller-clocked video cadence. No timer, frame synthesis, sleep,
+// physical capture, codec or network operation. Rate is numerator/denominator
+// frames per second; supported rational domain is 1..240 fps.
+pub class VideoCadenceFrame {
+    readonly Ok:bool;readonly Sequence:int64;readonly PtsUs:int64;readonly DurationUs:int64;
+}
+fn InvalidCadenceFrame()->VideoCadenceFrame{
+    return new VideoCadenceFrame{Ok:false,Sequence:0,PtsUs:0,DurationUs:0};
+}
+fn IsVideoCadenceRate(numerator:int32,denominator:int32)->bool{
+    if(denominator<1||denominator>1001||numerator<1||numerator>240000){return false;}
+    return numerator>=denominator&&numerator<=240*denominator;
+}
+// floor(index * step / numerator), without an overflowing product.
+fn CadenceBoundary(index:int64,step:int64,numerator:int64)->int64{
+    const whole=index/numerator;
+    const tail=(index%numerator)*step/numerator;
+    if(whole>(MaxTime-tail)/step){return -1;}
+    return whole*step+tail;
+}
+// Choose the most recent grid interval that contains observed relative time.
+// Grid boundary k = floor(k * 1,000,000 * denominator / numerator).
+// The +1/-1 inverse accounts for fractional boundaries rounded DOWN.
+pub fn ResolveVideoCadence(captureUs:int64,numerator:int32,denominator:int32)->VideoCadenceFrame{
+    if(captureUs<0||!IsVideoCadenceRate(numerator,denominator)){return InvalidCadenceFrame();}
+    const step=(denominator as int64)*1000000;
+    const rate=numerator as int64;
+    const whole=captureUs/step;
+    const tail=((captureUs%step+1)*rate-1)/step;
+    if(whole>(MaxTime-tail)/rate){return InvalidCadenceFrame();}
+    const index=whole*rate+tail;
+    if(index>=MaxTime-1){return InvalidCadenceFrame();}
+    const pts=CadenceBoundary(index,step,rate);
+    const end=CadenceBoundary(index+1,step,rate);
+    if(pts<0||end<=pts||captureUs<pts||captureUs>=end||end-pts>1000000){
+        return InvalidCadenceFrame();
+    }
+    return new VideoCadenceFrame{Ok:true,Sequence:index+1,PtsUs:pts,DurationUs:end-pts};
+}
+
+pub const CadenceSubmitted:int32=1;
+pub const CadenceNotDue:int32=0;
+pub const CadenceRefused:int32= -1;
+pub class VideoCadenceReceipt {
+    readonly Code:int32;readonly Error:string;readonly Sequence:int64;
+    readonly PtsUs:int64;readonly DurationUs:int64;readonly SkippedGridFrames:int64;
+    readonly DroppedOldest:bool;
+}
+fn CadenceReply(code:int32,error:string,sequence:int64,pts:int64,duration:int64,skipped:int64,dropped:bool)->VideoCadenceReceipt{
+    return new VideoCadenceReceipt{Code:code,Error:error,Sequence:sequence,PtsUs:pts,
+        DurationUs:duration,SkippedGridFrames:skipped,DroppedOldest:dropped};
+}
+fn CadenceDenied(code:int32,error:string)->VideoCadenceReceipt{
+    return CadenceReply(code,error,0,0,0,0,false);
+}
+pub class VideoCadenceConfig {
+    readonly SessionGeneration:int64;readonly SourceGeneration:int64;
+    readonly SourceId:string;readonly FeedKind:int32;readonly EpochCaptureUs:int64;
+    readonly RateNumerator:int32;readonly RateDenominator:int32;
+}
+// Dedicated serial pacing owner for the existing recorder. The caller owns
+// non-reused source/session identity and must retain the same recorder object.
+// A competing writer is detected by the exact recorder submission cursor.
+pub class VideoCadencePacer {
+    readonly Ready:bool;
+    private SessionGeneration:int64;private SourceGeneration:int64;private SourceId:string;
+    private FeedKind:int32;private EpochCaptureUs:int64;
+    private RateNumerator:int32;private RateDenominator:int32;
+    private LastSequence:int64;private LastCaptureUs:int64;
+    pub fn LastSubmittedSequence()->int64{return self.LastSequence;}
+    // An early/invalid frame does not mutate the pacer or copy into the
+    // Recorder. A rejected Recorder submission may be corrected/retried.
+    // A late frame uses the latest due interval, never invents missed frames.
+    // Sequence gaps mean skipped grid intervals, separate from ring eviction.
+    pub fn Submit(record:Recorder,captureUs:int64,width:int32,height:int32,stride:int32,payload:bytes)->VideoCadenceReceipt{
+        if(!self.Ready||!record.MatchesArmedSource(self.SessionGeneration,self.SourceGeneration,self.FeedKind,self.SourceId)||
+            !record.MatchesArmedClock(self.SessionGeneration,self.EpochCaptureUs)){
+            return CadenceDenied(CadenceRefused,"StaleSource");
+        }
+        if(!record.MatchesVideoSubmissionCursor(self.SessionGeneration,self.SourceGeneration,self.LastSequence)){
+            return CadenceDenied(CadenceRefused,"CursorChanged");
+        }
+        if(captureUs<self.LastCaptureUs){return CadenceDenied(CadenceRefused,"Timestamp");}
+        const frame=ResolveVideoCadence(captureUs,self.RateNumerator,self.RateDenominator);
+        if(!frame.Ok){return CadenceDenied(CadenceRefused,"CadenceRange");}
+        if(frame.Sequence<=self.LastSequence){return CadenceDenied(CadenceNotDue,"NotDue");}
+        const skipped=frame.Sequence-self.LastSequence-1;
+        const receipt=record.SubmitVideo(self.SessionGeneration,self.SourceGeneration,frame.Sequence,captureUs,
+            frame.PtsUs,frame.DurationUs,width,height,stride,payload);
+        if(!receipt.Ok){return CadenceDenied(CadenceRefused,receipt.Error);}
+        self.LastSequence=frame.Sequence;self.LastCaptureUs=captureUs;
+        return CadenceReply(CadenceSubmitted,"",frame.Sequence,frame.PtsUs,frame.DurationUs,skipped,receipt.DroppedOldest);
+    }
+}
+pub fn CreateVideoCadencePacer(record:Recorder,config:VideoCadenceConfig)->VideoCadencePacer{
+    const ready=IsVideoCadenceRate(config.RateNumerator,config.RateDenominator)&&
+        record.MatchesArmedSource(config.SessionGeneration,config.SourceGeneration,config.FeedKind,config.SourceId)&&
+        record.MatchesArmedClock(config.SessionGeneration,config.EpochCaptureUs)&&
+        record.MatchesVideoSubmissionCursor(config.SessionGeneration,config.SourceGeneration,0);
+    if(!ready){
+        return new VideoCadencePacer{Ready:false,SessionGeneration:0,SourceGeneration:0,SourceId:"",
+            FeedKind:0,EpochCaptureUs:0,RateNumerator:0,RateDenominator:0,LastSequence:0,LastCaptureUs:-1};
+    }
+    return new VideoCadencePacer{Ready:true,SessionGeneration:config.SessionGeneration,SourceGeneration:config.SourceGeneration,
+        SourceId:config.SourceId,FeedKind:config.FeedKind,EpochCaptureUs:config.EpochCaptureUs,
+        RateNumerator:config.RateNumerator,RateDenominator:config.RateDenominator,LastSequence:0,LastCaptureUs:-1};
 }

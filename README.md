@@ -56,6 +56,52 @@ with limits. A desktop recorder is a separate wang-screen-recorder
 provider. No system speaker/mic permission, physical capture, GPU readback,
 GUI, real platform or production performance claim.
 
+## Exact caller-clocked video cadence (scoped source verification)
+
+Use `ResolveVideoCadence(captureUs,numerator,denominator)` for an exact
+relative-microsecond frame grid. Admitted rational rates are 1–240 fps,
+numerator ≤240000 and denominator 1–1001. Grid boundary k is
+floor(k × 1,000,000 × denominator / numerator), computed with quotient and
+remainder rather than a potentially overflowing product or accumulated rounded
+durations. The most recent interval containing the supplied timestamp is
+returned; the final unrepresentable signed-int64 interval refuses.
+
+`CreateVideoCadencePacer(record,VideoCadenceConfig)` binds a dedicated serial
+owner to a newly armed, empty video submission cursor and exact source/feed/
+session/clock identity. The caller retains that same Recorder and uses
+nonreused session/source identity; no cross-instance authority is implied.
+`Submit` skips already-emitted intervals without copying, observes late frames
+on the current due grid without synthesizing intervening frames, and advances
+only after the existing Recorder accepts owned RGBA bytes. A rejected frame can
+be corrected/retried; a competing writer or stale/rearmed source refuses.
+Grid skips appear as explicit source sequence gaps, distinct from the existing
+replay ring's drop-oldest pressure counter. Audio remains on its independent
+existing exact sample-clock path. No timer, sleep, physical clock or capture,
+synthetic frame duplication, codec or network operation is added.
+
+新的视频节拍为精确有理数微秒网格（例如 30000/1001、60000/1001、
+60 和 240 fps），不累积舍入误差。过早帧不复制，延迟帧仅提交当前网格，
+跳过帧形成明确序号缺口，与原回放环淘汰旧帧独立；仅在原 Recorder
+成功接受后推进。会话/来源或游标变化拒绝，不负责实际时钟、GPU、录屏或
+直播。本阶段已完成官方 Wang 1.1.0 Mac ARM64 定向验证（严格检查与三种执行模式各三个新增用例）；未完成安装消费者、物理帧率或全平台验收。
+
+Scoped actual qualification: official Wang 1.1.0 macOS ARM64 compiler
+SHA256 `c91f029a0c06ccb59a06b695a1cb67923c8db8f04a6536876f4df45727f9c72c`,
+CWANG=0, empty PATH, one worker, exact source Git
+`1d95db21ec0dd70d74257f9c6c265939309a08f1` and selected new test Git
+`b2e42b9c1cb35fe8e63c20814cc3d59538c8861c`. Strict ownership: 98
+functions, 3 modules, zero diagnostics. Three newly added cases passed
+Source, WBC and native (3/3 each, 9 actual executions; zero failures,
+skipped or unsupported, empty stderr), using the exact existing manifest
+and only the affected test in an isolated temporary source harness. Includes
+rational boundary/long logical clock, signed overflow refusal, early/no-copy,
+late skipped sequence, existing Recorder ring eviction, rejected submission
+retry, competing writer and stale source. Raw fixtures are tiny synthetic
+2×2 RGBA blocks, not physical frames. Owned scratch removed. Original tests
+were not rerun; historical package version/toolchain sidecar and release tags
+remain unchanged. No canonical installed-consumer, physical FPS/latency,
+actual GPU/OS capture, codec, network or all-target claim.
+
 ## Qualification
 
 Current root 0.2.0 exact random-read addition: official Wang 1.0.11 Mac ARM64 stock0 strict zero (80 functions/2 modules), all four original-plus-new Source/WBC/native cases pass (no skip/unsupported). Exact private raw SHA256 receipts: strict `38e06ab7c1dbb10c7b778789aa2b497bad69f77b07ce27fb68ad9157188ddd7b`; Source `98277d4054c6dfe83cacfc335648eb5094a2689599a6afc18c5390cc99c0e464`; WBC `37445e8d747414bd1b547cfa8c4de7bce9ebe014e64a75240c9ce4c334c8a64c`; native `119fe199c23f42130f24b0d2f23af08a59ab5c97ab904afc887829100025a8ba`. The final additive source/clock predicates were separately actual strict zero (82 functions/2 modules) and exact fifth affected case each Source/WBC/native, raw SHA256 strict `e9053546fc2ec268da2235ae082fd66bdb853812a5bf39ebed21620cb0f4b938`; Source `1f17c1f50f73a95e8a491fd3015433af23c898b4c9c081e7031f0619d160d273`; WBC `4edabff88311860019fbafbf082502dea85eb897ba5a411ce25ee403ea9be558`; native `2ad86ff09559b1a117edae413d2189f6a7eee0a9364475f5e491837bf848ea04`. Prior four cases retain their exact prior source witness, not a repeated aggregate. Independent installed 0.2.0 proof actual: Actual shared-ref external Linux x64 [52805281939](https://github.com/neko233-com/BlackEngine/actions/runs/52805281939): strict zero376/17, representative 1/1 each Source/WBC/native and caller marker, four v3 rows lock SHA256 `978deebd5ef4b465db57575426fd03cd36d906920a9e3245b07765a0856eaa98`, archive SHA256 `4ceeeff6e96edc1c43dd7aae742de1671066760274533f5bedc596e6fcde5374`. Root and export use same immutable shared v0.2.0 source, component tag export-v0.2.0 readback same. No physical/GPU/OS/codec video scope.
