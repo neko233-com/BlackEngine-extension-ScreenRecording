@@ -1,0 +1,56 @@
+import GameRecording;
+import FileSystem;
+import ClassicMp4;
+import "Mp4TrimFixture.wang" as SameSource;
+
+fn Us(t:int64)->int64{return t*1000000/48000;}
+fn Window(start:int64,video:int64,audio:int64,tail:int32)->ClassicMp4.WindowDeclaration{
+    return new ClassicMp4.WindowDeclaration{StartSample:start,FirstVideoSequence:video,FirstAudioSequence:audio,PrimingSamples:1024,TailSamples:tail};
+}
+fn Cfg(leaf:string,cap:int32)->ClassicMp4.Config{
+    return new ClassicMp4.Config{SessionGeneration:41,SourceGeneration:42,SourceId:"InstalledRollingGame",EpochCaptureUs:1500000,FeedKind:GameRecording.HudFeed,Label:"installed-window",Width:32,Height:18,VideoDeltaTicks:1600,AudioChannels:1,MaxWitnessBytes:400000,MaxOutputBytes:cap,MediaLeaf:leaf};
+}
+// 32 video and 50 audio prefix packets, a complete selected window, then
+// real next packets exactly on the exclusive endpoint. Stock rolling ring
+// retains selected+suffix only, with genuine oldest drops of the prefix.
+fn MakeRolling(frames:int32,tail:int32,skip:bool)->GameRecording.Recorder{
+    const duration=(frames as int64)*1600;
+    const ac=((duration+(tail as int64))/1024) as int32;
+    const vc=frames+1;const au=ac+1;const r=GameRecording.Create(vc,2304,au,4096,false,400000);
+    Assert(r.Ready&&r.Arm(41,42,1500000,GameRecording.HudFeed,"InstalledRollingGame"));
+    for i in 0..(32+frames+1){
+        if(skip&&i==35){continue;}
+        const t=(i as int64)*1600;const v=r.SubmitVideo(41,42,(i as int64)+1,Us(t),Us(t),Us(t+1600)-Us(t),32,18,128,Bytes.New(2304));
+        Assert(v.Ok);if(!skip){AssertEq(v.DroppedOldest,i>=vc);}
+    }
+    var first:int64=0;
+    for i in 0..(50+ac+1){
+        var n:int32=1024;if(i==50+ac-1){n=1024-tail;}
+        const a=r.SubmitAudio(GameRecording.GameAudio,41,42,(i as int64)+1,Us(first),first,n,1,Bytes.New(n*4));
+        Assert(a.Ok);AssertEq(a.DroppedOldest,i>=au);first+=n as int64;
+    }
+    return r;
+}
+fn Selected(r:GameRecording.Recorder,frames:int32)->GameRecording.Clip{
+    const start=Us(51200);const end=Us(51200+(frames as int64)*1600);const trigger=start+500000;
+    return r.Highlight(41,trigger,500000,end-trigger-1,end,100,400000,"installed-window");
+}
+fn Fresh(c:GameRecording.Clip)->bool{return c.Ok&&c.Remaining()==c.Count&&c.Backpressure(1)&&c.Peek().Token==1;}
+fn Call(r:GameRecording.Recorder,c:GameRecording.Clip,video:[bytes],adts:bytes,leaf:string,cap:int32,w:ClassicMp4.WindowDeclaration)->ClassicMp4.PublishReceipt{
+    return ClassicMp4.PublishTrimmedWindowNew(r,c,Cfg(leaf,cap),SameSource.Config(),video,Crypto.HexDecodeBytes("1188"),adts,w);
+}
+@Test fn InstalledNonzeroHudWindow(){
+    const r=MakeRolling(32,0,false);const c=Selected(r,32);
+    Assert(Fresh(c)&&!c.Truncated&&c.StartUs==1066666&&c.EndUs==2133332&&c.Count==82&&c.ByteCount==278528);
+    const last=c.ReadAt(81);Assert(last.Ok&&last.Sequence==100&&last.FirstFrame==101376&&last.AudioFrames==1024&&last.PtsUs==2112000&&last.DurationUs==21333);
+    Assert(!FileSystem.exists("installed-window32.mp4"));
+    const good=Call(r,c,SameSource.Video32(),SameSource.Adts32(),"installed-window32.mp4",3351,Window(51200,33,51,0));
+    Assert(good.Ok&&good.MediaCreated&&good.AcknowledgedPackets==82&&good.MediaBytes==3351&&good.DurationTicks==51200&&good.WitnessDurationUs==1066667&&c.Remaining()==0);
+    AssertEq(good.MediaSha256,"9e92b7f57708cfc1e3bd666a5e1f2b6ce66eece38a6199698e44815b51829fb0");
+    AssertEq(Crypto.Sha256Hex(Crypto.HexEncode(FileSystem.read_byte_buf("installed-window32.mp4"))),good.MediaSha256);
+
+    const fresh=Selected(r,32);const refused=Call(r,fresh,SameSource.Video32(),SameSource.Adts32(),"installed-window32.mp4",3351,Window(51200,33,51,0));
+    Assert(!refused.Ok&&!refused.MediaCreated&&refused.AcknowledgedPackets==0&&refused.Error.StartsWith("OutputRefused:")&&Fresh(fresh));
+    AssertEq(Crypto.Sha256Hex(Crypto.HexEncode(FileSystem.read_byte_buf("installed-window32.mp4"))),good.MediaSha256);
+}
+fn main(){Io.Println("classic-mp4-v030-exact-tag-installed-ok");}

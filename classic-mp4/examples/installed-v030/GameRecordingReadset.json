@@ -1,0 +1,23 @@
+{
+  ".agents/skills/blackengine-screen-recording/SKILL.md": "26e9495ec410cfa65d2ace93df279e7680b424003e68b3581085c697aab16e85",
+  ".gitignore": "e2db606e0a0bc8231fa2b9d3e95aec4cb9edbbef0cec0635c53f0f4931b783fe",
+  "AGENTS.md": "0790db31dde6005379de40d6e61967ab175f3eb16e326e1240be48555bc6a7d2",
+  "LICENSE": "87beca26fe32aab3f58a3bac3aa1c8e44bc2c04d216f7632039297a5a8f6a67c",
+  "PLAN.md": "caf34c66f248054931fed86a16a5a2cfeb56f53ef1553cdb1c3b3e2cee07c942",
+  "README.md": "9b4a6b00948a6ad0b65b43d8fdaa12cd922d34ae79155739d55107a65c867f50",
+  "blackengine-module.toml": "ace1da58116284a0a49788b092116836c8875ce73b698b1ba25a6e4b574ed5d2",
+  "export/.agents/skills/blackengine-screen-export/SKILL.md": "656733e0c17fa8908fbd82259db32533ea8a0fb0a38175473b58cf0e0c5a0225",
+  "export/AGENTS.md": "cfef4a11a16fa2e6895f8f528bb9a7866de4e7c38cadb2f98ac9d6f6c1c23b05",
+  "export/README.md": "9eb38b9652347c17c3d759c05121284e2d36cda10f7c603b053ee68de03781ad",
+  "export/blackengine-module.toml": "ace1da58116284a0a49788b092116836c8875ce73b698b1ba25a6e4b574ed5d2",
+  "export/src/ScreenExport.wang": "a2989ba6ab6ae26873a7dea8df80ea17eb538b428d15d856f6361f1a2b2ac919",
+  "export/tests/ScreenExport.test.wang": "d8cb4459e5ea6cdba267f62ee12f23d4ee907146c5870066dc650eeff1813ff0",
+  "export/tests/fixtures/VerifyPng.py": "7d92e864432e2ecb6c97f1e2e0e46d415853f9887d202090890e0293f645f3bc",
+  "export/wang-toolchain.toml": "393ee1301547e9c5fb952f9daa9531eef91db7ae57c2796e5238b7bf45282af3",
+  "export/wang.lock": "6ada55cc86e651d8527748fb15056f90f690fc81cee7c616f7bb509372f2c4b4",
+  "export/wang.toml": "15ba63d41efe0c29b0b0b572593c1c729cca5f9c1b67eddad0630b1db9d09d8d",
+  "src/ScreenRecording.wang": "d6ad1b484eca845bd1880559b71b6dbc1116f3120f4e8817c29e92bd1e0e38c3",
+  "tests/ScreenRecording.test.wang": "3c8b77d1a68fce6151b90b7199836a5d774ff4ed97d3ece6e3a95823a6059798",
+  "wang-toolchain.toml": "393ee1301547e9c5fb952f9daa9531eef91db7ae57c2796e5238b7bf45282af3",
+  "wang.toml": "819b0d69f00fb1eda937f125b769640ab2131952c1e5bcfa763bf5ad22643755"
+}

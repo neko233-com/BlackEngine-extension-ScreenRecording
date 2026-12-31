@@ -1,0 +1,7 @@
+[package]
+name = "game-classic-mp4-exact-tag-consumer"
+version = "0.3.0"
+entry = "Main.wang"
+[dependencies]
+GameRecording = { git = "https://github.com/neko233-com/BlackEngine-extension-ScreenRecording", tag = "v0.2.0" }
+ClassicMp4 = { git_package = { origin = "https://github.com/neko233-com/BlackEngine-extension-ScreenRecording", tag = "classic-mp4-v0.3.0", subdir = "classic-mp4" } }
