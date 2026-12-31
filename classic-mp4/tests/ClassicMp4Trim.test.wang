@@ -1,0 +1,61 @@
+import GameRecording;
+import FileSystem;
+import "../src/ClassicMp4.wang" as Mp4;
+import "./Mp4TrimFixture.wang" as SameSource;
+fn Make(frames:int32,tail:int32,badFinal:bool)->GameRecording.Recorder{
+    const duration=(frames as int64)*1600;const audioCount=((duration+(tail as int64))/1024) as int32;
+    const r=GameRecording.Create(frames,2304,audioCount,4096,false,400000);
+    Assert(r.Ready&&r.Arm(7,8,1200000,GameRecording.CleanFeed,"TrimGame"));
+    for i in 0..frames{
+        const t=(i as int64)*1600*1000000/48000;const n=((i as int64)+1)*1600*1000000/48000;
+        const v=r.SubmitVideo(7,8,(i as int64)+1,t,t,n-t,32,18,128,Bytes.New(2304));Assert(v.Ok&&!v.DroppedOldest);
+    }
+    for i in 0..audioCount{
+        const first=(i as int64)*1024;const t=first*1000000/48000;var n:int32=1024;
+        if(i==audioCount-1){n=1024-tail;if(badFinal){n+=1;}}
+        const a=r.SubmitAudio(GameRecording.GameAudio,7,8,(i as int64)+1,t,first,n,1,Bytes.New(n*4));Assert(a.Ok&&!a.DroppedOldest);
+    }
+    return r;
+}
+fn Config(leaf:string,cap:int32)->Mp4.Config{return new Mp4.Config{SessionGeneration:7,SourceGeneration:8,SourceId:"TrimGame",EpochCaptureUs:1200000,FeedKind:GameRecording.CleanFeed,Label:"trimmed",
+    Width:32,Height:18,VideoDeltaTicks:1600,AudioChannels:1,MaxWitnessBytes:400000,MaxOutputBytes:cap,MediaLeaf:leaf};}
+fn Trim(priming:int32,tail:int32)->Mp4.TrimDeclaration{return new Mp4.TrimDeclaration{PrimingSamples:priming,TailSamples:tail};}
+fn ClipOf(r:GameRecording.Recorder,frames:int32)->GameRecording.Clip{return r.Snapshot(7,0,(frames as int64)*1600*1000000/48000,100,400000,"trimmed");}
+fn Fresh(c:GameRecording.Clip)->bool{return c.Ok&&c.Remaining()==c.Count&&c.Backpressure(1)&&c.Peek().Token==1;}
+fn Call(r:GameRecording.Recorder,c:GameRecording.Clip,video:[bytes],adts:bytes,leaf:string,cap:int32,trim:Mp4.TrimDeclaration)->Mp4.PublishReceipt{
+    return Mp4.PublishTrimmedNew(r,c,Config(leaf,cap),SameSource.Config(),video,Crypto.HexDecodeBytes("1188"),adts,trim);
+}
+@Test fn OneSecondAudibleWitnessFinalPartialAndNewOnly(){
+    const r=Make(30,128,false);const c=ClipOf(r,30);Assert(Fresh(c)&&c.Count==77&&c.ByteCount==261120&&c.EndUs==1000000);
+    const last=c.ReadAt(76);Assert(last.Ok&&last.Track==GameRecording.GameAudio&&last.Sequence==47&&last.FirstFrame==47104&&last.AudioFrames==896&&last.Data.Len()==3584&&last.PtsUs==981333&&last.DurationUs==18667);
+    AssertEq(c.ReadAt(0).Track,GameRecording.Video);AssertEq(c.ReadAt(1).Track,GameRecording.GameAudio);
+    Assert(!FileSystem.exists("trim30.mp4"));
+    const good=Call(r,c,SameSource.Video30(),SameSource.Adts30(),"trim30.mp4",3281,Trim(1024,128));
+    Assert(good.Ok&&good.MediaCreated&&good.AcknowledgedPackets==77&&good.MediaBytes==3281&&good.VideoSamples==30&&good.AudioSamples==48&&good.DurationTicks==48000&&good.WitnessDurationUs==1000000&&c.Remaining()==0&&!c.Ack(77));
+    AssertEq(good.MediaSha256,"de678c0769cbe44a70cffb47e4b9fe388624f7ec476557156e82406e7c126d56");
+    AssertEq(Crypto.Sha256Hex(Crypto.HexEncode(FileSystem.read_byte_buf("trim30.mp4"))),good.MediaSha256);
+    const fresh=ClipOf(r,30);Assert(Fresh(fresh));const refused=Call(r,fresh,SameSource.Video30(),SameSource.Adts30(),"trim30.mp4",3281,Trim(1024,128));
+    Assert(!refused.Ok&&!refused.MediaCreated&&refused.AcknowledgedPackets==0&&refused.Error.StartsWith("OutputRefused:")&&Fresh(fresh));
+    AssertEq(Crypto.Sha256Hex(Crypto.HexEncode(FileSystem.read_byte_buf("trim30.mp4"))),good.MediaSha256);
+}
+@Test fn ThirtyTwoFramesFullLastWitnessAndPrimingOnly(){
+    const r=Make(32,0,false);const c=ClipOf(r,32);Assert(Fresh(c)&&c.Count==82&&c.ByteCount==278528&&c.EndUs==1066666);
+    const last=c.ReadAt(81);Assert(last.Ok&&last.Track==GameRecording.GameAudio&&last.Sequence==50&&last.FirstFrame==50176&&last.AudioFrames==1024&&last.PtsUs==1045333&&last.DurationUs==21333);
+    Assert(!FileSystem.exists("trim32.mp4"));const good=Call(r,c,SameSource.Video32(),SameSource.Adts32(),"trim32.mp4",3351,Trim(1024,0));
+    Assert(good.Ok&&good.MediaCreated&&good.AcknowledgedPackets==82&&good.MediaBytes==3351&&good.VideoSamples==32&&good.AudioSamples==51&&good.DurationTicks==51200&&good.WitnessDurationUs==1066666&&c.Remaining()==0&&!c.Peek().Ok);
+    AssertEq(good.MediaSha256,"9e92b7f57708cfc1e3bd666a5e1f2b6ce66eece38a6199698e44815b51829fb0");
+    AssertEq(Crypto.Sha256Hex(Crypto.HexEncode(FileSystem.read_byte_buf("trim32.mp4"))),good.MediaSha256);
+}
+@Test fn ExplicitDeclarationAndAudibleWitnessRefusalsPreserveCursor(){
+    const r=Make(30,128,false);const c=ClipOf(r,30);const v=SameSource.Video30();const a=SameSource.Adts30();Assert(Fresh(c));
+    const wrong=Call(r,c,v,a,"wrong-tail.mp4",3281,Trim(1024,127));Assert(!wrong.Ok&&!wrong.MediaCreated&&wrong.Error=="TrackClock"&&Fresh(c)&&!FileSystem.exists("wrong-tail.mp4"));
+    const prime=Call(r,c,v,a,"wrong-prime.mp4",3281,Trim(0,128));Assert(!prime.Ok&&!prime.MediaCreated&&prime.Error=="AudioTrim"&&Fresh(c)&&!FileSystem.exists("wrong-prime.mp4"));
+    const cap=Call(r,c,v,a,"small-trim.mp4",3280,Trim(1024,128));Assert(!cap.Ok&&!cap.MediaCreated&&cap.Error.StartsWith("Mux:")&&Fresh(c)&&!FileSystem.exists("small-trim.mp4"));
+    const no=Mp4.PublishNew(r,c,Config("legacy-mismatch.mp4",3281),SameSource.Config(),v,Crypto.HexDecodeBytes("1188"),a);
+    Assert(!no.Ok&&!no.MediaCreated&&Fresh(c)&&!FileSystem.exists("legacy-mismatch.mp4"));
+    const malformed=Make(30,128,true);const bad=ClipOf(malformed,30);Assert(Fresh(bad));
+    const invalid=Call(malformed,bad,v,a,"wrong-final.mp4",3281,Trim(1024,128));Assert(!invalid.Ok&&!invalid.MediaCreated&&invalid.Error=="Witness"&&Fresh(bad)&&!FileSystem.exists("wrong-final.mp4"));
+    Assert(r.Stop(7)&&r.Arm(9,8,1200001,GameRecording.CleanFeed,"TrimGame"));
+    const stale=Call(r,c,v,a,"stale-trim.mp4",3281,Trim(1024,128));Assert(!stale.Ok&&!stale.MediaCreated&&Fresh(c)&&!FileSystem.exists("stale-trim.mp4"));
+    bad.Cancel();const stop=Call(malformed,bad,v,a,"cancel-trim.mp4",3281,Trim(1024,128));Assert(!stop.Ok&&!stop.MediaCreated&&!bad.Ack(1)&&!FileSystem.exists("cancel-trim.mp4"));
+}

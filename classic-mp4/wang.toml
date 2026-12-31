@@ -1,8 +1,8 @@
 [package]
 name = "blackengine-screen-recording-classic-mp4"
-version = "0.1.0"
+version = "0.2.0"
 entry = "src/ClassicMp4.wang"
 
 [dependencies]
 GameRecording = { git = "https://github.com/neko233-com/BlackEngine-extension-ScreenRecording", tag = "v0.2.0" }
-Av = { git = "https://github.com/neko233-com/wang-av", tag = "v0.12.0" }
+Av = { git = "https://github.com/neko233-com/wang-av", tag = "v0.13.0" }

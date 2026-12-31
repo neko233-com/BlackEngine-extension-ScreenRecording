@@ -1,0 +1,145 @@
+{
+  "acquisition": {
+    "install.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "install.out": "bcea692c191e65ae1e5edb011e09fd95ecae5b8408ff1fdf982568caa78aed8a"
+  },
+  "installedGenerations": [
+    {
+      "commit": "29d35989d37a739c61eef687874e1cda41762fd8",
+      "generation": "4d79d0d64500be199a54e72ae3fb6a71ab106a078cab06695f2dc032ab09a47a",
+      "tree": "d170c61ba410aaaae267bae5e4a03eb1aca89f74"
+    },
+    {
+      "commit": "2a78ec65a96edbffe20f1e4563595e44f9be6944",
+      "generation": "69ccbce2c42c0176cc07d70740ba12d12f03a0522db943e996a38649e7dbdeec",
+      "tree": "dbca7a8819c1c8225f6c291f93faf9fa67763db5"
+    },
+    {
+      "commit": "773cb30ac82968053c8108b3193bffce6f522b84",
+      "generation": "be6779fd758a5cae20b10ac1bf16be76f93ef8eefc5ef94dae52e2e3c49a4729",
+      "tree": "72bd2e48c1b635ea05495c81d2d1c179a5a4d806"
+    },
+    {
+      "commit": "e5fda831df8bcdfb8f518cdf58fb2223ad042fce",
+      "generation": "f277c377680d3021395dd87cd313d0e9556ebfdc5920091d9980950a08d2012e",
+      "tree": "1a909979837d2c9de88f30d655c4e4b7edc52693"
+    }
+  ],
+  "outputs": [
+    {
+      "bytes": 2414,
+      "mode": "source",
+      "name": "classic-proof.mp4",
+      "sha256": "7e0873a68f30ef3a1fe4da7d6cffad3591eedfee797993a8997c031db940a844"
+    },
+    {
+      "bytes": 3281,
+      "mode": "source",
+      "name": "trim30.mp4",
+      "sha256": "de678c0769cbe44a70cffb47e4b9fe388624f7ec476557156e82406e7c126d56"
+    },
+    {
+      "bytes": 3351,
+      "mode": "source",
+      "name": "trim32.mp4",
+      "sha256": "9e92b7f57708cfc1e3bd666a5e1f2b6ce66eece38a6199698e44815b51829fb0"
+    },
+    {
+      "bytes": 2414,
+      "mode": "wbc",
+      "name": "classic-proof.mp4",
+      "sha256": "7e0873a68f30ef3a1fe4da7d6cffad3591eedfee797993a8997c031db940a844"
+    },
+    {
+      "bytes": 3281,
+      "mode": "wbc",
+      "name": "trim30.mp4",
+      "sha256": "de678c0769cbe44a70cffb47e4b9fe388624f7ec476557156e82406e7c126d56"
+    },
+    {
+      "bytes": 3351,
+      "mode": "wbc",
+      "name": "trim32.mp4",
+      "sha256": "9e92b7f57708cfc1e3bd666a5e1f2b6ce66eece38a6199698e44815b51829fb0"
+    },
+    {
+      "bytes": 2414,
+      "mode": "native",
+      "name": "classic-proof.mp4",
+      "sha256": "7e0873a68f30ef3a1fe4da7d6cffad3591eedfee797993a8997c031db940a844"
+    },
+    {
+      "bytes": 3281,
+      "mode": "native",
+      "name": "trim30.mp4",
+      "sha256": "de678c0769cbe44a70cffb47e4b9fe388624f7ec476557156e82406e7c126d56"
+    },
+    {
+      "bytes": 3351,
+      "mode": "native",
+      "name": "trim32.mp4",
+      "sha256": "9e92b7f57708cfc1e3bd666a5e1f2b6ce66eece38a6199698e44815b51829fb0"
+    }
+  ],
+  "records": [
+    {
+      "exit": 0,
+      "name": "locked",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "bcea692c191e65ae1e5edb011e09fd95ecae5b8408ff1fdf982568caa78aed8a"
+    },
+    {
+      "exit": 0,
+      "name": "strict",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "fc827989dc51079c07fc412f86c960fa62733d1572d987aae1f14b9fddb0292b"
+    },
+    {
+      "exit": 0,
+      "name": "source",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "53b8510f19ac26fd633249216561026ca7b48b50f7a3b50ad0a9a191a213bb48"
+    },
+    {
+      "exit": 0,
+      "name": "wbc",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "0d7fff305e8298180c9b0d1fb2b70f667e00f84458ac79c089a3e83e4d4e4d82"
+    },
+    {
+      "exit": 0,
+      "name": "native",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "258eb3f48fec40f0db0175fd60a6767de76198cf6368690ae4b6545ba9344a33"
+    }
+  ],
+  "scope": "explicit caller-known AAC one-unit priming and possible partial final audible raw game witness only, same AV0.13 mux and single stock new-only local file, existing Clip ACK after success, unchanged old no-trim actual, prewrite failures no cursor effects, no content provenance/cross-owner atomic/runtime codec/device/Steam; no decoder repeat",
+  "source": {
+    "AvReadset.json": "b35fac14b34107f59f0f24092f9f7c6837dd2898d5557c772421ff340c053643",
+    "GameRecordingReadset.json": "d98fc4f18b54aa56f0c8575d0d2f125508f9800a90dfa1bb40dbb2082c2b5ce3",
+    "SeedAuthority.json": "e569e6c31881c294d20df1699873266746ac8299435a3f5de30bc8b092dbc3ae",
+    "blackengine-module.toml": "ace1da58116284a0a49788b092116836c8875ce73b698b1ba25a6e4b574ed5d2",
+    "src/ClassicMp4.wang": "0690262c4196edbd9066ce79cf7cd87a55de1adb40ecc25bc6b90f426c4cca87",
+    "tests/AvcFramingFixture.wang": "27d801b35506e8f7551c81ed20d336570eef552144612faee1ddf97539a404cd",
+    "tests/ClassicMp4.test.wang": "0f105f1140ed2a5c46631d9cf4a37ebc4309ac10873ea05e556510938c1ad172",
+    "tests/ClassicMp4Trim.test.wang": "dd1fa599fcf2802e17d469b7132542c82fc2b4515a3772d7b53dfa438a7290fb",
+    "tests/Mp4ClassicFixture.wang": "63342021e40c243723bb229943fe17caabbee5d17f6d1d9b7532265cd9b9593e",
+    "tests/Mp4TrimFixture.wang": "0eb02886cd7f41a8c09cc8925617125c939b2c2defd566d4ee050ec931728ef9",
+    "wang-toolchain.toml": "393ee1301547e9c5fb952f9daa9531eef91db7ae57c2796e5238b7bf45282af3",
+    "wang.lock": "a6458a549f6172d70632e05d8c68c0d7d518246270beeb75f8f9574aaf00cace",
+    "wang.toml": "f2e293ce014eec86da63a8f2dd8ee7c00e5001cc3aec05fb6f2ba04550314d75"
+  },
+  "strict": {
+    "diagnostics": [],
+    "format": "wang-check/1",
+    "functions": 726,
+    "modules": 33,
+    "ok": true,
+    "ownership": "strict"
+  },
+  "totals": {
+    "native": 6,
+    "source": 6,
+    "wbc": 6
+  }
+}

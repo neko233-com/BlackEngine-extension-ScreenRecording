@@ -4,8 +4,8 @@ version = 3
 name = "Av"
 git = "https://github.com/neko233-com/wang-av"
 selector = "tag"
-tag = "v0.12.0"
-commit = "86b5a8c6a21f07311cf01b2c6931386cd70cdb9c"
+tag = "v0.13.0"
+commit = "2a78ec65a96edbffe20f1e4563595e44f9be6944"
 
 [[packages]]
 name = "ByteCodec"
