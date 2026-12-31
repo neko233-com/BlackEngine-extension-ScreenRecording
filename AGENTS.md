@@ -16,3 +16,9 @@ ranges, dedicated serial Recorder ownership and commit-only pacing. No
 timer sleep, fabricated frames or claim of physical capture cadence. Source,
 scripts, fixtures and docs must account for LF/CRLF and final-newline choices;
 preserve declared Git text endings and binary bytes.
+
+Capture offset diagnostics compare supplied relative timestamps only. Require
+the caller's exact video or first/exclusive-end audio sample anchor, same
+session/source/feed/epoch, bounded 24-hour arithmetic, and explicit media
+distance. Unknown anchor/mic refuse; never infer physical drift, latency,
+actual output clock, synchronization or resampling from these observations.

@@ -393,3 +393,101 @@ pub fn CreateVideoCadencePacer(record:Recorder,config:VideoCadenceConfig)->Video
         SourceId:config.SourceId,FeedKind:config.FeedKind,EpochCaptureUs:config.EpochCaptureUs,
         RateNumerator:config.RateNumerator,RateDenominator:config.RateDenominator,LastSequence:0,LastCaptureUs:-1};
 }
+
+
+// Relative timestamp diagnostics only, using the same exact rational units as
+// the bounded A/V timeline: 48 ticks per microsecond and 1000 per 48k sample.
+// This is NOT hardware drift/latency measurement or capture-clock authority.
+pub const CaptureOffsetTicksPerMicrosecond:int64=48;
+pub const CaptureOffsetTicksPerAudioFrame:int64=1000;
+pub const MaximumCaptureOffsetUs:int64=86400000000;
+const MaximumCaptureOffsetFrames:int64=4147200000;
+
+pub enum EnumRecordedCaptureAnchor {
+    Unknown=0, VideoPresentationStart=1, AudioFirstSample=2, AudioEndExclusive=3
+}
+pub class RecordedCaptureOffset {
+    readonly Ok:bool;readonly Error:string;readonly CaptureTicks:int64;
+    readonly MediaTicks:int64;readonly OffsetTicks:int64;
+}
+fn BadCaptureOffset(reason:string)->RecordedCaptureOffset{
+    return new RecordedCaptureOffset{Ok:false,Error:reason,CaptureTicks:0,MediaTicks:0,OffsetTicks:0};
+}
+fn ValidCaptureOffsetIdentity(packet:Packet)->bool{
+    return packet.Ok&&packet.SessionGeneration>0&&packet.SourceGeneration>0&&
+        packet.SourceId.Len()>0&&packet.SourceId.Len()<=128&&packet.FeedKind>=CleanFeed&&packet.FeedKind<=CameraFeed&&
+        packet.EpochCaptureUs>=0&&packet.Sequence>0&&packet.CaptureUs>=0&&packet.CaptureUs<=MaximumCaptureOffsetUs&&
+        packet.CaptureUs<=MaxTime-packet.EpochCaptureUs&&packet.PtsUs>=0&&packet.DurationUs>0&&
+        packet.DurationUs<=1000000&&packet.PtsUs<=MaximumCaptureOffsetUs-packet.DurationUs&&
+        packet.MissingSequence>=0&&packet.MissingAudioFrames>=0;
+}
+fn ValidCaptureOffsetVideo(packet:Packet)->bool{
+    return packet.Width>0&&packet.Height>0&&packet.Width<=8192&&packet.Height<=8192&&
+        (packet.Width as int64)*(packet.Height as int64)<=4194304&&packet.Stride>=packet.Width*4&&packet.Stride<=MaxFrameBytes&&
+        (packet.Stride as int64)*(packet.Height as int64)<=MaxFrameBytes&&
+        (packet.Data.Len() as int64)==(packet.Stride as int64)*(packet.Height as int64)&&
+        packet.AudioRate==0&&packet.AudioChannels==0&&packet.AudioFrames==0&&packet.FirstFrame==0&&packet.MissingAudioFrames==0;
+}
+fn ValidCaptureOffsetAudio(packet:Packet)->bool{
+    if(packet.Width!=0||packet.Height!=0||packet.Stride!=0||packet.AudioRate!=SampleRate||
+        packet.AudioChannels<1||packet.AudioChannels>2||packet.AudioFrames<1||packet.AudioFrames>48000||
+        packet.FirstFrame<0||packet.FirstFrame>MaximumCaptureOffsetFrames-(packet.AudioFrames as int64)||
+        packet.Data.Len()!=packet.AudioFrames*packet.AudioChannels*4){return false;}
+    const firstUs=FrameUs(packet.FirstFrame);
+    const endUs=FrameUs(packet.FirstFrame+(packet.AudioFrames as int64));
+    return firstUs>=0&&endUs>firstUs&&packet.PtsUs==firstUs&&packet.DurationUs==endUs-firstUs;
+}
+// The caller explicitly declares what its relative capture timestamp means.
+// Audio may correspond to the first or exclusive end sample; this module
+// cannot infer that choice, physical timing, device clock or callback delay.
+// Structural packet metadata only; caller owns original detached bytes and
+// authority. No copy/hash/decode, no resampling, no receipt mutation.
+pub fn MeasureRecordedCaptureOffset(packet:Packet,anchor:EnumRecordedCaptureAnchor)->RecordedCaptureOffset{
+    if(!ValidCaptureOffsetIdentity(packet)){return BadCaptureOffset("PacketIdentityOrRange");}
+    var media:int64=0;
+    if(packet.Track==Video){
+        if(anchor!=EnumRecordedCaptureAnchor.VideoPresentationStart){return BadCaptureOffset("Anchor");}
+        if(!ValidCaptureOffsetVideo(packet)){return BadCaptureOffset("VideoFormat");}
+        media=packet.PtsUs*CaptureOffsetTicksPerMicrosecond;
+    }else if(packet.Track==GameAudio){
+        if(anchor!=EnumRecordedCaptureAnchor.AudioFirstSample&&anchor!=EnumRecordedCaptureAnchor.AudioEndExclusive){
+            return BadCaptureOffset("Anchor");
+        }
+        if(!ValidCaptureOffsetAudio(packet)){return BadCaptureOffset("AudioFormatOrClock");}
+        var sample=packet.FirstFrame;
+        if(anchor==EnumRecordedCaptureAnchor.AudioEndExclusive){sample+=packet.AudioFrames as int64;}
+        media=sample*CaptureOffsetTicksPerAudioFrame;
+    }else{return BadCaptureOffset("GameTracksOnly");}
+    const observed=packet.CaptureUs*CaptureOffsetTicksPerMicrosecond;
+    return new RecordedCaptureOffset{Ok:true,Error:"",CaptureTicks:observed,MediaTicks:media,OffsetTicks:observed-media};
+}
+pub class RecordedCaptureOffsetComparison {
+    readonly Ok:bool;readonly Error:string;readonly CrossTrack:bool;
+    readonly MediaDistanceTicks:int64;readonly CaptureDistanceTicks:int64;readonly OffsetDifferenceTicks:int64;
+}
+fn BadCaptureComparison(reason:string)->RecordedCaptureOffsetComparison{
+    return new RecordedCaptureOffsetComparison{Ok:false,Error:reason,CrossTrack:false,
+        MediaDistanceTicks:0,CaptureDistanceTicks:0,OffsetDifferenceTicks:0};
+}
+// Difference is second minus first. Cross-track comparisons may be at
+// different presentation positions; report that distance instead of claiming
+// simultaneous measured A/V skew. Same-track comparisons require identical
+// anchor and strictly advancing sequence/capture/media time.
+pub fn CompareRecordedCaptureOffsets(first:Packet,firstAnchor:EnumRecordedCaptureAnchor,
+    second:Packet,secondAnchor:EnumRecordedCaptureAnchor)->RecordedCaptureOffsetComparison{
+    const a=MeasureRecordedCaptureOffset(first,firstAnchor);
+    if(!a.Ok){return BadCaptureComparison("First:"+a.Error);}
+    const b=MeasureRecordedCaptureOffset(second,secondAnchor);
+    if(!b.Ok){return BadCaptureComparison("Second:"+b.Error);}
+    if(first.SessionGeneration!=second.SessionGeneration||first.SourceGeneration!=second.SourceGeneration||
+        first.SourceId!=second.SourceId||first.EpochCaptureUs!=second.EpochCaptureUs||first.FeedKind!=second.FeedKind){
+        return BadCaptureComparison("DifferentClockScope");
+    }
+    const cross=first.Track!=second.Track;
+    if(!cross&&(firstAnchor!=secondAnchor||second.Sequence<=first.Sequence||b.CaptureTicks<=a.CaptureTicks||b.MediaTicks<=a.MediaTicks)){
+        return BadCaptureComparison("SameTrackOrderOrAnchor");
+    }
+    return new RecordedCaptureOffsetComparison{Ok:true,Error:"",CrossTrack:cross,
+        MediaDistanceTicks:b.MediaTicks-a.MediaTicks,CaptureDistanceTicks:b.CaptureTicks-a.CaptureTicks,
+        OffsetDifferenceTicks:b.OffsetTicks-a.OffsetTicks};
+}

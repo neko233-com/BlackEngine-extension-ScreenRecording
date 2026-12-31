@@ -102,6 +102,42 @@ were not rerun; historical package version/toolchain sidecar and release tags
 remain unchanged. No canonical installed-consumer, physical FPS/latency,
 actual GPU/OS capture, codec, network or all-target claim.
 
+## Recorded capture timestamp offset (scoped actual)
+
+`MeasureRecordedCaptureOffset(packet,anchor)` reports relative observed
+capture time minus the corresponding media anchor, in exact integer ticks of
+1/48 microsecond (48 per µs, 1000 per 48 kHz audio sample). The scope is
+bounded to a 24-hour packet timeline; all products and signed differences
+fit int64. Existing detached video and GameAudio packets are structurally
+checked for source identity, format, duration and exact audio sample-clock
+mapping. The caller explicitly chooses video presentation start, audio first
+sample, or audio exclusive end sample; it must know the actual capture
+timestamp meaning. Unknown or wrong anchors and microphone input refuse.
+A valid sample never proves source authority, physical presentation time or
+that the caller's timestamp matches its declared anchor.
+
+`CompareRecordedCaptureOffsets(first,firstAnchor,second,secondAnchor)`
+returns signed second-minus-first media distance, capture distance and offset
+difference on the same session/source/feed/epoch identity. Same-track
+measurements require the same anchor and advancing sequence/capture/media
+time. Cross-track measurements can refer to different media positions;
+the supplied media distance discloses that fact instead of pretending they
+are simultaneous. These are timestamp observations, not measured hardware
+drift, A/V lip sync, callback latency, PPM, clock synchronization or a
+resampling command. No new clock, timer, payload copy, sample synthesis,
+codec, network or permission. Detached packet metadata remains inspectable
+after stop but never authorizes a new source.
+
+时间戳诊断以 1/48 微秒整数 tick 记录，视频用呈现起点，游戏音频须明确
+首样本或末样本排他边界；不知道采集时间戳含义则不应提交该诊断。24 小时
+逻辑边界保证运算安全。同一 session/source/feed/epoch 内比较两个已录制
+包的实际传入时间戳与媒体锚点，明确报告它们相距的媒体时间，不能把不同
+时间位置的差值声称为实时音画同步、硬件漂移或延迟实测。仅靠现有数据
+结构，无实际设备、采集、重采样或网络行为；当前官方 Wang 1.1.0 Mac ARM64 三项定向测试，在 Source、WBC、Native
+分别全部通过。历史测试未重跑，无实际设备或安装消费者验收。
+
+Scoped actual: official Wang 1.1.0 macOS ARM64 compiler SHA256 `c91f029a0c06ccb59a06b695a1cb67923c8db8f04a6536876f4df45727f9c72c`, CWANG=0, empty PATH, one worker. Exact additive source SHA256 `c749847cd66b7ac0272c32219fd84187b8d26945da7c86f02debe7f4b507f134` and new test SHA256 `bb0a3e79fdd9830f932e208664a948e4f8ae27ab63cc9a635e55288d54668df9`. Strict ownership 102 functions/3 modules/0 diagnostics; only three new synthetic tests each passed Source, WBC and native (9 actual executions, zero failed/skipped/unsupported). Fixtures exercise fractional 48 kHz anchors, signed cross-track distances, stale/same-track order and exact logical 24-hour boundary. All four command stderr empty, owned temporary project removed. Prior source exact unchanged prefix; original manifest, historical sidecar, old tests and release tags unchanged; old tests not staged or rerun. No physical capture, latency/drift, device, real media, codec, network, installed-consumer or other-target qualification.
+
 ## Qualification
 
 Current root 0.2.0 exact random-read addition: official Wang 1.0.11 Mac ARM64 stock0 strict zero (80 functions/2 modules), all four original-plus-new Source/WBC/native cases pass (no skip/unsupported). Exact private raw SHA256 receipts: strict `38e06ab7c1dbb10c7b778789aa2b497bad69f77b07ce27fb68ad9157188ddd7b`; Source `98277d4054c6dfe83cacfc335648eb5094a2689599a6afc18c5390cc99c0e464`; WBC `37445e8d747414bd1b547cfa8c4de7bce9ebe014e64a75240c9ce4c334c8a64c`; native `119fe199c23f42130f24b0d2f23af08a59ab5c97ab904afc887829100025a8ba`. The final additive source/clock predicates were separately actual strict zero (82 functions/2 modules) and exact fifth affected case each Source/WBC/native, raw SHA256 strict `e9053546fc2ec268da2235ae082fd66bdb853812a5bf39ebed21620cb0f4b938`; Source `1f17c1f50f73a95e8a491fd3015433af23c898b4c9c081e7031f0619d160d273`; WBC `4edabff88311860019fbafbf082502dea85eb897ba5a411ce25ee403ea9be558`; native `2ad86ff09559b1a117edae413d2189f6a7eee0a9364475f5e491837bf848ea04`. Prior four cases retain their exact prior source witness, not a repeated aggregate. Independent installed 0.2.0 proof actual: Actual shared-ref external Linux x64 [52805281939](https://github.com/neko233-com/BlackEngine/actions/runs/52805281939): strict zero376/17, representative 1/1 each Source/WBC/native and caller marker, four v3 rows lock SHA256 `978deebd5ef4b465db57575426fd03cd36d906920a9e3245b07765a0856eaa98`, archive SHA256 `4ceeeff6e96edc1c43dd7aae742de1671066760274533f5bedc596e6fcde5374`. Root and export use same immutable shared v0.2.0 source, component tag export-v0.2.0 readback same. No physical/GPU/OS/codec video scope.

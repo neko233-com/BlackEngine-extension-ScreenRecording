@@ -53,3 +53,14 @@ only after Recorder accepts; stale/mixed writer refuses. Same Recorder object
 and nonreused session/source identity are caller responsibilities. Audio clock
 unchanged. Validate on the exact current Wang 1.1.0 target, not the historical
 sidecar; installed consumer and physical cadence remain separate. Actual official Mac ARM64 Wang 1.1.0 strict98/3/0 and selected Source/WBC/native3 each (9 actual executions), exact new source/test receipts in README. Historical package/sidecar/old tests unchanged. No timer, wall-clock claim, frame synthesis, codec or network.
+
+## Recorded capture timestamp offset (scoped actual)
+Use MeasureRecordedCaptureOffset for structurally valid detached own-game
+video/GameAudio packets and a known capture timestamp anchor (video PTS
+start, audio first sample or exclusive end). Exact ticks are 48/µs,
+1000/audio sample; bounded 24h. CompareRecordedCaptureOffsets requires
+same clock identity and non-stale order/anchor within a track; signed
+media/capture/offset distances are second minus first. Different track
+positions are explicit, not simultaneous physical measurements. No hardware
+clock, drift/latency proof, resampling, payload copy, device or network.
+Official Mac ARM64 Wang 1.1.0 strict102/3/0 and selected 3 each Source/WBC/native passed (9 actual), exact hashes and scope in README. Old tests not rerun; historical sidecar/tags retained. No installed-consumer or other-target qualification.
