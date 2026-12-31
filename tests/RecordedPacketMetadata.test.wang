@@ -1,0 +1,73 @@
+import "../src/ScreenRecording.wang" as Recording;
+
+fn AssertPacketMetadata(meta:Recording.RecordedPacketMetadata,packet:Recording.Packet,index:int32){
+    Assert(meta.Ok&&packet.Ok);AssertEq(meta.Index,index);
+    AssertEq(meta.SessionGeneration,packet.SessionGeneration);AssertEq(meta.SourceGeneration,packet.SourceGeneration);
+    AssertEq(meta.SourceId,packet.SourceId);AssertEq(meta.EpochCaptureUs,packet.EpochCaptureUs);
+    AssertEq(meta.Track,packet.Track);AssertEq(meta.FeedKind,packet.FeedKind);AssertEq(meta.Sequence,packet.Sequence);
+    AssertEq(meta.CaptureUs,packet.CaptureUs);AssertEq(meta.PtsUs,packet.PtsUs);AssertEq(meta.DurationUs,packet.DurationUs);
+    AssertEq(meta.Width,packet.Width);AssertEq(meta.Height,packet.Height);AssertEq(meta.Stride,packet.Stride);
+    AssertEq(meta.AudioRate,packet.AudioRate);AssertEq(meta.AudioChannels,packet.AudioChannels);AssertEq(meta.AudioFrames,packet.AudioFrames);
+    AssertEq(meta.FirstFrame,packet.FirstFrame);AssertEq(meta.MissingSequence,packet.MissingSequence);
+    AssertEq(meta.MissingAudioFrames,packet.MissingAudioFrames);AssertEq(meta.DataBytes,packet.Data.Len());
+}
+
+@Test
+fn IndexedMetadataParityAllTracksAndNoConsumption(){
+    const record=Recording.Create(2,16,2,16,true,96);
+    Assert(record.Ready&&record.Arm(1,7,1234,Recording.HudFeed,"Game/Inspect"));
+    const video=Bytes.New(16);video[0]=71;video[15]=93;
+    const audio=Bytes.New(8);audio[0]=13;audio[7]=29;
+    const mic=Bytes.New(4);mic[0]=5;mic[3]=61;
+    Assert(record.SubmitVideo(1,7,1,1001,1000,1000,2,2,8,video).Ok);
+    Assert(record.SubmitAudio(Recording.GameAudio,1,7,1,1002,48,1,2,audio).Ok);
+    Assert(record.SubmitAudio(Recording.Microphone,1,7,1,1003,48,1,1,mic).Ok);
+    const clip=record.Snapshot(1,0,2000,3,28,"inspect");
+    Assert(clip.Ok&&clip.Count==3&&clip.ByteCount==28);
+    for i in 0..3{AssertPacketMetadata(clip.InspectAt(i),clip.ReadAt(i),i);}
+    AssertEq(clip.InspectAt(0).Track,Recording.Video);AssertEq(clip.InspectAt(1).Track,Recording.GameAudio);AssertEq(clip.InspectAt(2).Track,Recording.Microphone);
+    AssertEq(clip.Remaining(),3);
+    const v=clip.Peek();AssertEq(v.Token,1);AssertEq(v.Data[0] as int32,71);AssertEq(v.Data[15] as int32,93);
+    Assert(clip.Backpressure(1));Assert(clip.Ack(1));
+    AssertEq(clip.Remaining(),2);AssertEq(clip.InspectAt(0).Sequence,1);
+    const a=clip.Peek();AssertEq(a.Token,2);AssertEq(a.Data[0] as int32,13);AssertEq(a.Data[7] as int32,29);
+    Assert(clip.Ack(2));const m=clip.Peek();AssertEq(m.Token,3);
+    AssertEq(m.Data[0] as int32,5);AssertEq(m.Data[3] as int32,61);Assert(clip.Ack(3));
+    AssertEq(clip.Remaining(),0);Assert(clip.InspectAt(2).Ok);Assert(!clip.Peek().Ok);
+}
+
+@Test
+fn DetachedMetadataAndContentSurviveProducerReuse(){
+    const record=Recording.Create(1,16,1,8,false,24);
+    Assert(record.Ready&&record.Arm(1,7,100,Recording.CameraFeed,"Game/Inspect"));
+    const payload=Bytes.New(16);payload[0]=31;payload[15]=49;
+    Assert(record.SubmitVideo(1,7,1,10,10,10,2,2,8,payload).Ok);
+    const clip=record.Snapshot(1,0,20,1,16,"old");
+    const before=clip.InspectAt(0);Assert(before.Ok);
+    const detached=clip.ReadAt(0);detached.Data[0]=99;
+    AssertEq(clip.ReadAt(0).Data[0] as int32,31);AssertEq(clip.ReadAt(0).Data[15] as int32,49);
+    Assert(record.Stop(1)&&record.Arm(2,8,200,Recording.CleanFeed,"Game/Fresh"));
+    payload[0]=77;Assert(record.SubmitVideo(2,8,1,0,0,1,2,2,8,payload).Ok);
+    const after=clip.InspectAt(0);AssertPacketMetadata(after,clip.ReadAt(0),0);
+    AssertEq(after.SourceId,before.SourceId);AssertEq(after.SourceGeneration,7);AssertEq(after.EpochCaptureUs,100);
+    AssertEq(clip.ReadAt(0).Data[0] as int32,31);AssertEq(clip.Remaining(),1);
+    clip.Cancel();AssertEq(clip.InspectAt(0).Error,"End");Assert(!clip.ReadAt(0).Ok);
+    Assert(before.Ok&&before.SourceGeneration==7&&before.DataBytes==16);
+}
+
+@Test
+fn MetadataBoundsAndPacketGaps(){
+    const record=Recording.Create(2,16,2,8,false,48);
+    Assert(record.Ready&&record.Arm(1,1,0,Recording.CleanFeed,"Game/Gaps"));
+    Assert(record.SubmitVideo(1,1,1,0,0,1,2,2,8,Bytes.New(16)).Ok);
+    Assert(record.SubmitVideo(1,1,3,10,10,1,2,2,8,Bytes.New(16)).Ok);
+    const empty=record.Snapshot(1,20,30,1,16,"empty");
+    Assert(!empty.Ok);AssertEq(empty.InspectAt(0).Error,"End");
+    const clip=record.Snapshot(1,0,20,2,32,"gaps");
+    Assert(clip.Ok&&clip.Count==2);
+    AssertEq(clip.InspectAt(-1).Error,"End");AssertEq(clip.InspectAt(2).Error,"End");
+    AssertEq(clip.InspectAt(2147483647).Index,-1);AssertEq(clip.InspectAt(2147483647).DataBytes,0);
+    const gap=clip.InspectAt(1);AssertPacketMetadata(gap,clip.ReadAt(1),1);
+    AssertEq(gap.MissingSequence,1);AssertEq(gap.MissingAudioFrames,0);
+    AssertEq(clip.Remaining(),2);
+}

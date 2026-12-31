@@ -43,6 +43,26 @@ fn FrameUs(frame:int64)->int64{
     if(whole>(MaxTime-tail)/1000000){return -1;}
     return whole*1000000+tail;
 }
+
+// A detached scalar-only inspection of one existing Clip row. It contains
+// neither packet payload nor a sink acknowledgement token.
+pub class RecordedPacketMetadata {
+    readonly Ok:bool;readonly Error:string;readonly Index:int32;
+    readonly SessionGeneration:int64;readonly SourceGeneration:int64;readonly SourceId:string;readonly EpochCaptureUs:int64;
+    readonly Track:int32;readonly FeedKind:int32;readonly Sequence:int64;
+    readonly CaptureUs:int64;readonly PtsUs:int64;readonly DurationUs:int64;
+    readonly Width:int32;readonly Height:int32;readonly Stride:int32;
+    readonly AudioRate:int32;readonly AudioChannels:int32;readonly AudioFrames:int32;
+    readonly FirstFrame:int64;readonly MissingSequence:int64;readonly MissingAudioFrames:int64;
+    readonly DataBytes:int32;
+}
+fn BadRecordedPacketMetadata(error:string)->RecordedPacketMetadata{
+    return new RecordedPacketMetadata{Ok:false,Error:error,Index: -1,
+        SessionGeneration:0,SourceGeneration:0,SourceId:"",EpochCaptureUs:0,Track:0,FeedKind:0,Sequence:0,
+        CaptureUs:0,PtsUs:0,DurationUs:0,Width:0,Height:0,Stride:0,
+        AudioRate:0,AudioChannels:0,AudioFrames:0,FirstFrame:0,MissingSequence:0,MissingAudioFrames:0,DataBytes:0};
+}
+
 pub class Clip {
     readonly Ok:bool;readonly Error:string;readonly SessionGeneration:int64;readonly SourceGeneration:int64;readonly SourceId:string;readonly EpochCaptureUs:int64;
     readonly FeedKind:int32;readonly Label:string;readonly StartUs:int64;readonly EndUs:int64;
@@ -68,6 +88,27 @@ pub class Clip {
             PtsUs:self.Headers.Get(at+3),DurationUs:self.Headers.Get(at+4),Width:width,Height:height,Stride:stride,
             AudioRate:rate,AudioChannels:channels,AudioFrames:frames,FirstFrame:self.Headers.Get(at+8),
             Token:token,MissingSequence:self.Headers.Get(at+10),MissingAudioFrames:self.Headers.Get(at+11),Data:data};
+    }
+    // Metadata-only indexed inspection. No payload allocation or copy, no
+    // cursor advance and no token. Existing packet reads remain detached.
+    pub fn InspectAt(index:int32)->RecordedPacketMetadata{
+        if(!self.Ok||self.Closed||index<0||index>=self.Count){return BadRecordedPacketMetadata("End");}
+        const at=index*HeaderStride;
+        const kind=self.Headers.Get(at) as int32;
+        const n=self.Headers.Get(at+9) as int32;
+        const offset=self.Headers.Get(at+12) as int32;
+        if(n<=0||offset<0||offset>self.Storage.Len()||n>self.Storage.Len()-offset){return BadRecordedPacketMetadata("Graph");}
+        var width:int32=0;var height:int32=0;var stride:int32=0;
+        var rate:int32=0;var channels:int32=0;var frames:int32=0;
+        if(kind==Video){width=self.Headers.Get(at+5) as int32;height=self.Headers.Get(at+6) as int32;stride=self.Headers.Get(at+7) as int32;}
+        else if(kind==GameAudio||kind==Microphone){rate=SampleRate;channels=self.Headers.Get(at+5) as int32;frames=self.Headers.Get(at+6) as int32;}
+        else{return BadRecordedPacketMetadata("Graph");}
+        return new RecordedPacketMetadata{Ok:true,Error:"",Index:index,
+            SessionGeneration:self.SessionGeneration,SourceGeneration:self.SourceGeneration,SourceId:self.SourceId,EpochCaptureUs:self.EpochCaptureUs,
+            Track:kind,FeedKind:self.FeedKind,Sequence:self.Headers.Get(at+1),CaptureUs:self.Headers.Get(at+2),
+            PtsUs:self.Headers.Get(at+3),DurationUs:self.Headers.Get(at+4),Width:width,Height:height,Stride:stride,
+            AudioRate:rate,AudioChannels:channels,AudioFrames:frames,FirstFrame:self.Headers.Get(at+8),
+            MissingSequence:self.Headers.Get(at+10),MissingAudioFrames:self.Headers.Get(at+11),DataBytes:n};
     }
     pub fn Peek()->Packet{return self.ReadPacket(self.Cursor,(self.Cursor as int64)+1);}
     // Detached, index-addressed snapshot access. Does not consume or grant

@@ -64,3 +64,14 @@ media/capture/offset distances are second minus first. Different track
 positions are explicit, not simultaneous physical measurements. No hardware
 clock, drift/latency proof, resampling, payload copy, device or network.
 Official Mac ARM64 Wang 1.1.0 strict102/3/0 and selected 3 each Source/WBC/native passed (9 actual), exact hashes and scope in README. Old tests not rerun; historical sidecar/tags retained. No installed-consumer or other-target qualification.
+
+
+## Detached clip metadata (scoped actual)
+Use Clip.InspectAt for metadata/gaps/byte-count inspection without copying
+payload or granting a sink token; ReadAt/Peek only when actual detached
+bytes are required. InspectAt does not consume, and cancellation stops new
+inspection. A returned metadata snapshot does not prove payload integrity
+or live source authorization. Official Mac ARM64 Wang 1.1.0 strict105/3/0 and new selected 3 each
+Source/WBC/native passed (9 actual). Prior tests not rerun; exact hashes
+and scope in README. Original manifest and historical sidecar retained;
+no installed-consumer or other-target claim.

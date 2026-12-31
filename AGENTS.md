@@ -22,3 +22,9 @@ the caller's exact video or first/exclusive-end audio sample anchor, same
 session/source/feed/epoch, bounded 24-hour arithmetic, and explicit media
 distance. Unknown anchor/mic refuse; never infer physical drift, latency,
 actual output clock, synchronization or resampling from these observations.
+
+
+Use Clip.InspectAt for metadata-only inspection and planning; do not call
+ReadAt merely to get frame dimensions or payload byte count. Inspection
+never grants sink token, source permission or payload integrity evidence.
+Preserve old snapshot/copy/cursor/cancellation semantics.
