@@ -1,0 +1,8 @@
+[package]
+name = "game-classic-secure-loopback-proof"
+version = "0.1.0"
+entry = "src/Main.wang"
+[dependencies]
+GameRecording = { git = "https://github.com/neko233-com/BlackEngine-extension-ScreenRecording", tag = "v0.2.0" }
+Secure = { git_package = { origin = "https://github.com/neko233-com/wang-av", tag = "secure-v0.5.0", subdir = "streaming/secure" } }
+Av = { git = "https://github.com/neko233-com/wang-av", tag = "v0.11.0" }

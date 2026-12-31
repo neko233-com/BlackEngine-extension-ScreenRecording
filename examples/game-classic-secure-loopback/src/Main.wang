@@ -1,0 +1,71 @@
+import Secure;
+import Av;
+import GameRecording;
+import "AvcFramingFixture.wang" as H264;
+fn Clock()->int64{const r=Sys.OsMonotonicMs();Assert(Json.AsBool(Json.Get(r,"ok")));return Json.AsI64(Json.Get(r,"value"));}
+fn EndpointOk(endpoint:string)->bool{
+ if(!endpoint.StartsWith("127.0.0.1:")||endpoint.Len()<11||endpoint.Len()>15){return false;}const raw=endpoint.AsBytes();var port=0;for i in 10..raw.Len(){const b=raw[i];if(b<48||b>57){return false;}port=port*10+b-48;}return port>0&&port<=65535;
+}
+fn Match(r:GameRecording.Recorder)->bool{return r.MatchesArmedSource(3,4,GameRecording.CleanFeed,"GameClassic")&&r.MatchesArmedClock(3,1000000);}
+fn Identity(r:GameRecording.Recorder,p:GameRecording.Packet)->bool{return Match(r)&&p.Ok&&p.SessionGeneration==3&&p.SourceGeneration==4&&p.FeedKind==GameRecording.CleanFeed&&p.SourceId=="GameClassic"&&p.EpochCaptureUs==1000000&&p.MissingSequence==0&&p.MissingAudioFrames==0&&p.CaptureUs==p.PtsUs;}
+fn Witness(r:GameRecording.Recorder,p:GameRecording.Packet,kind:int32,seq:int64,pts:int64,duration:int64,first:int64)->bool{
+ if(!Identity(r,p)||p.Track!=kind||p.Sequence!=seq||p.PtsUs!=pts||p.DurationUs!=duration){return false;}
+ if(kind==GameRecording.Video){return p.Width==32&&p.Height==18&&p.Stride==128&&p.Data.Len()==2304;}
+ return kind==GameRecording.GameAudio&&p.AudioRate==48000&&p.AudioChannels==1&&p.AudioFrames==1024&&p.FirstFrame==first&&p.Data.Len()==4096;
+}
+fn SubmitWitnesses(r:GameRecording.Recorder){
+ for i in 0..2{const raw=Bytes.New(2304);for j in 0..576{raw[j*4]=(j+i*13)%256;raw[j*4+1]=(j*3+i)%256;raw[j*4+2]=99;raw[j*4+3]=255;}const at=(i as int64)*32000;const v=r.SubmitVideo(3,4,(i as int64)+1,at,at,32000,32,18,128,raw);Assert(v.Ok&&!v.DroppedOldest&&v.MissingSequence==0);}
+ for i in 0..3{const first=(i as int64)*1024;const at=first*1000/48;const a=r.SubmitAudio(GameRecording.GameAudio,3,4,(i as int64)+1,at,first,1024,1,Bytes.New(4096));Assert(a.Ok&&!a.DroppedOldest&&a.MissingSequence==0&&a.MissingAudioFrames==0);}
+}
+fn main(){
+ const args=Os.Args();AssertEq(args.Len(),3);const endpoint=args.Get(0);const mode=args.Get(1);Assert(EndpointOk(endpoint)&&(mode=="publish"||mode=="cancel"||mode=="stale"));
+ const ca=Crypto.HexDecodeBytes(args.Get(2));Assert(ca.Len()>0&&ca.Len()<=8192);
+ const p=Secure.CreateRtmpsClassicPublisher(endpoint,"localhost","live","classic",5000,48000);Assert(p.Ready());
+ const random=Bytes.New(1528);for i in 0..1528{random[i]=(i*17+3)%256;}
+ Assert(p.Start(1,Clock(),ca,123,789,random));for i in 0..6000{if(p.ClassicPublished()){break;}if(p.Step(Clock())<0){break;}Time.SleepMs(1);}
+ Assert(p.Published()&&p.ClassicPublished()&&p.Epoch()==1&&p.SetDeadline(Clock(),5000)&&!p.QueueVp8Sequence(1,false,6,6,6));
+ const record=GameRecording.Create(2,2304,3,4096,false,16896);Assert(record.Ready&&record.Arm(3,4,1000000,GameRecording.CleanFeed,"GameClassic")&&Match(record));
+ if(mode=="cancel"){Assert(p.Cancel()&&p.PollHandle()<0&&record.Stop(3));Io.Println("game-classic-cancel-before-media-ok");return;}
+ SubmitWitnesses(record);
+ const clip=record.Snapshot(3,0,64000,5,16896,"explicit-classic-witness");Assert(clip.Ok&&!clip.Truncated&&clip.Count==5&&clip.ByteCount==16896&&clip.Remaining()==5);
+ // Caller supplied encoded bytes, NOT encoding or content correspondence with
+ // these raw game witness packets. Strict AV builders own all framing.
+ const asc=Crypto.HexDecodeBytes("1188");const wire=Crypto.HexDecodeBytes("fff14c40017ffc000301fffff14c40015ffcaa5501fff14c40017ffc000301ff");
+ const r=Av.NewAacLcAdtsReader(asc,32,32,32,3);Assert(r.Ready()&&r.Push(wire,0).Consumed==7);const q1=r.Push(wire,7);Assert(q1.Ok&&q1.Kind==1&&q1.Consumed==4);const a=r.Take();
+ Assert(a.Ok&&r.Push(wire,11).Consumed==7);const q2=r.Push(wire,18);Assert(q2.Ok&&q2.Kind==1&&q2.Consumed==3);const b=r.Take();
+ Assert(b.Ok&&r.Push(wire,21).Consumed==7);const q3=r.Push(wire,28);Assert(q3.Ok&&q3.Kind==1&&q3.Consumed==4);const c=r.Take();Assert(c.Ok&&r.Finish());
+ Assert(a.Index==0&&b.Index==1&&c.Index==2&&a.StartSample==0&&b.StartSample==1024&&c.StartSample==2048&&a.Samples==1024&&b.Samples==1024&&c.Samples==1024);
+ const vs=Av.FlvAvcSequenceHeader(H264.Config(),4096);const aseq=Av.FlvAacSequenceHeader(asc,4096);
+ const v0=Av.FlvAvcPicture(H264.Frame0(),0,0,4096,8);const a0=Av.FlvAacRaw(asc,a,4096);const a1=Av.FlvAacRaw(asc,b,4096);
+ const v1=Av.FlvAvcPicture(H264.Frame2(),32,32,4096,8);const a2=Av.FlvAacRaw(asc,c,4096);const end=Av.FlvAvcSequenceEnd(64,4096);
+ Assert(vs.Ok&&aseq.Ok&&v0.Ok&&a0.Ok&&a1.Ok&&v1.Ok&&a2.Ok&&end.Ok);
+ const kinds:[int32]=[vs.Kind,aseq.Kind,v0.Kind,a0.Kind,a1.Kind,v1.Kind,a2.Kind,end.Kind];
+ const times:[int64]=[vs.Timestamp,aseq.Timestamp,v0.Timestamp,a0.Timestamp,a1.Timestamp,v1.Timestamp,a2.Timestamp,end.Timestamp];
+ const bodies:[bytes]=[vs.Data.Slice(0,vs.Data.Len()),aseq.Data.Slice(0,aseq.Data.Len()),v0.Data.Slice(0,v0.Data.Len()),a0.Data.Slice(0,a0.Data.Len()),a1.Data.Slice(0,a1.Data.Len()),v1.Data.Slice(0,v1.Data.Len()),a2.Data.Slice(0,a2.Data.Len()),end.Data.Slice(0,end.Data.Len())];
+ const tracks:[int32]=[GameRecording.Video,GameRecording.GameAudio,GameRecording.GameAudio,GameRecording.Video,GameRecording.GameAudio];
+ const sequences:[int64]=[1,1,2,2,3];const pts:[int64]=[0,0,21333,32000,42666];const durations:[int64]=[32000,21333,21333,32000,21334];const first:[int64]=[0,0,1024,0,2048];
+ Assert(pts.Get(3)+durations.Get(3)==64000&&(first.Get(4)+1024)*1000==64000*48);
+ for i in 0..8{
+  Assert(Match(record));var token:int64=0;
+  if(i>=2&&i<=6){
+   const k=i-2;const witness=clip.Peek();Assert(Witness(record,witness,tracks.Get(k),sequences.Get(k),pts.Get(k),durations.Get(k),first.Get(k))&&witness.Token==(k as int64)+1&&clip.Backpressure(witness.Token));
+   Assert(witness.PtsUs/1000==times.Get(i));token=witness.Token;
+   if(mode=="stale"&&i==3){
+    Assert(record.Stop(3)&&record.Arm(5,4,1000001,GameRecording.CleanFeed,"GameClassic")&&!Match(record)&&!Identity(record,witness));
+    Assert(clip.Backpressure(token));clip.Cancel();Assert(!clip.Backpressure(token)&&!clip.Ack(token)&&p.Cancel()&&p.PollHandle()<0);Io.Println("game-classic-stale-before-next-ok");return;
+   }
+  }
+  const body=bodies.Get(i);Assert(Match(record)&&(token==0||clip.Backpressure(token))&&p.QueueClassicBody(kinds.Get(i),times.Get(i),body));
+  const before=p.SentWireBytes();
+  for j in 0..5000{if(p.SentWireBytes()>before){break;}Assert(Match(record)&&(token==0||clip.Backpressure(token))&&p.Step(Clock())>=0);Time.SleepMs(1);}
+  Assert(p.SentWireBytes()>before);
+  if(i==7){Assert(p.VideoEnded()&&p.PeerAcknowledgedBytes()<p.SentWireBytes()&&!p.BeginClose(Clock()));}
+  for j in 0..5000{if(p.PeerAcknowledgedBytes()==p.SentWireBytes()){break;}Assert(Match(record)&&(token==0||clip.Backpressure(token))&&p.Step(Clock())>=0);Time.SleepMs(1);}
+  Assert(Match(record)&&p.PeerAcknowledgedBytes()==p.SentWireBytes());
+  if(token>0){Assert(clip.Backpressure(token)&&!clip.Ack(token+1)&&clip.Ack(token));Io.Println("witness|"+ToString(token)+"|"+ToString(tracks.Get(i-2))+"|"+ToString(pts.Get(i-2))+"|"+ToString(durations.Get(i-2)));}
+  Io.Println("body|"+ToString(kinds.Get(i))+"|"+ToString(times.Get(i))+"|"+Crypto.Sha256Hex(Crypto.HexEncode(body))+"|"+ToString(p.PeerAcknowledgedBytes()));
+ }
+ Assert(clip.Remaining()==0&&!clip.Peek().Ok&&Match(record)&&p.VideoEnded()&&p.BeginClose(Clock()));
+ for i in 0..5000{if(p.Done()){break;}Assert(Match(record)&&p.Step(Clock())>=0);Time.SleepMs(1);}
+ Assert(p.Done()&&p.PollHandle()<0&&record.Stop(3));clip.Cancel();Io.Println("game-classic-rtmps-ok");
+}

@@ -1,0 +1,282 @@
+{
+  "acquisition": {
+    "av-install.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "av-install.out": "43bf735cee2ee37792acc5fb1c079458033a1beb439befb7b109a4032aef95e6",
+    "game-install.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "game-install.out": "9d6ef17304554290b62e5ec54d3a9d8f170da4f6fb2681e32b1a6978c75a4ccc",
+    "secure-install.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "secure-install.out": "753fe1a1863864ab9cfa87de1ea8a8675f46643633e2ee2636bff3e3f66fa592"
+  },
+  "binary": {
+    "bytes": 7302480,
+    "sha256": "094a856d4069545f04cde9b8a1112210ca87a0a16cd11214e723e4af59773702"
+  },
+  "classic": {
+    "cases": [
+      {
+        "acks": [
+          291,
+          307,
+          1298,
+          1316,
+          1333,
+          1669,
+          1687,
+          1704
+        ],
+        "cleanClose": true,
+        "commandsWireBytes": 230,
+        "finalWireBytes": 1704,
+        "media": [
+          {
+            "bodyBytes": 49,
+            "bodySha256": "1c4c486bc66587b44f1fcb50386bff6570ba6a55886dfaaac9a6c72a6fa3f9d9",
+            "csid": 6,
+            "dtsMs": 0,
+            "kind": 9,
+            "stream": 1,
+            "wireBytes": 61
+          },
+          {
+            "bodyBytes": 4,
+            "bodySha256": "b87ef5e5c6381c5771082618d72e6d4fe15524517578922112b7dbb3226badb3",
+            "csid": 4,
+            "dtsMs": 0,
+            "kind": 8,
+            "stream": 1,
+            "wireBytes": 16
+          },
+          {
+            "bodyBytes": 972,
+            "bodySha256": "98bd2c45769b7ff8b455d9dabc6f5269ab2e8cfa28bc656be92c6ecefbb5aa33",
+            "csid": 6,
+            "dtsMs": 0,
+            "kind": 9,
+            "stream": 1,
+            "wireBytes": 991
+          },
+          {
+            "bodyBytes": 6,
+            "bodySha256": "56520bc2d49e3c3272906974eb1773cd622a47a0a72215ebd7446096357d841a",
+            "csid": 4,
+            "dtsMs": 0,
+            "kind": 8,
+            "stream": 1,
+            "wireBytes": 18
+          },
+          {
+            "bodyBytes": 5,
+            "bodySha256": "f3d9b0d91e1f7738f4bdce76101f00a9284aa47f9264361643f85100fd9d0505",
+            "csid": 4,
+            "dtsMs": 21,
+            "kind": 8,
+            "stream": 1,
+            "wireBytes": 17
+          },
+          {
+            "bodyBytes": 322,
+            "bodySha256": "da9cfca0f23cd9b8d3f25453e7b403e3c65c5c9bb04f76ca02145475ccd33371",
+            "csid": 6,
+            "dtsMs": 32,
+            "kind": 9,
+            "stream": 1,
+            "wireBytes": 336
+          },
+          {
+            "bodyBytes": 6,
+            "bodySha256": "56520bc2d49e3c3272906974eb1773cd622a47a0a72215ebd7446096357d841a",
+            "csid": 4,
+            "dtsMs": 42,
+            "kind": 8,
+            "stream": 1,
+            "wireBytes": 18
+          },
+          {
+            "bodyBytes": 5,
+            "bodySha256": "c55aa507882b692cd51a4685cba4cf0f01e99451cf6edbc30facf76a72f00a60",
+            "csid": 6,
+            "dtsMs": 64,
+            "kind": 9,
+            "stream": 1,
+            "wireBytes": 17
+          }
+        ],
+        "mode": "publish",
+        "output": [
+          "body|9|0|1c4c486bc66587b44f1fcb50386bff6570ba6a55886dfaaac9a6c72a6fa3f9d9|291",
+          "body|8|0|b87ef5e5c6381c5771082618d72e6d4fe15524517578922112b7dbb3226badb3|307",
+          "witness|1|1|0|32000",
+          "body|9|0|98bd2c45769b7ff8b455d9dabc6f5269ab2e8cfa28bc656be92c6ecefbb5aa33|1298",
+          "witness|2|2|0|21333",
+          "body|8|0|56520bc2d49e3c3272906974eb1773cd622a47a0a72215ebd7446096357d841a|1316",
+          "witness|3|2|21333|21333",
+          "body|8|21|f3d9b0d91e1f7738f4bdce76101f00a9284aa47f9264361643f85100fd9d0505|1333",
+          "witness|4|1|32000|32000",
+          "body|9|32|da9cfca0f23cd9b8d3f25453e7b403e3c65c5c9bb04f76ca02145475ccd33371|1669",
+          "witness|5|2|42666|21334",
+          "body|8|42|56520bc2d49e3c3272906974eb1773cd622a47a0a72215ebd7446096357d841a|1687",
+          "body|9|64|c55aa507882b692cd51a4685cba4cf0f01e99451cf6edbc30facf76a72f00a60|1704",
+          "game-classic-rtmps-ok"
+        ],
+        "peerObservedClose": true,
+        "tlsVersion": "TLSv1.3"
+      },
+      {
+        "acks": [],
+        "cleanClose": false,
+        "commandsWireBytes": 230,
+        "media": [],
+        "mode": "cancel",
+        "output": [
+          "game-classic-cancel-before-media-ok"
+        ],
+        "peerObservedClose": true,
+        "tlsVersion": "TLSv1.3"
+      },
+      {
+        "acks": [
+          291,
+          307,
+          1298
+        ],
+        "cleanClose": false,
+        "commandsWireBytes": 230,
+        "finalWireBytes": 1298,
+        "media": [
+          {
+            "bodyBytes": 49,
+            "bodySha256": "1c4c486bc66587b44f1fcb50386bff6570ba6a55886dfaaac9a6c72a6fa3f9d9",
+            "csid": 6,
+            "dtsMs": 0,
+            "kind": 9,
+            "stream": 1,
+            "wireBytes": 61
+          },
+          {
+            "bodyBytes": 4,
+            "bodySha256": "b87ef5e5c6381c5771082618d72e6d4fe15524517578922112b7dbb3226badb3",
+            "csid": 4,
+            "dtsMs": 0,
+            "kind": 8,
+            "stream": 1,
+            "wireBytes": 16
+          },
+          {
+            "bodyBytes": 972,
+            "bodySha256": "98bd2c45769b7ff8b455d9dabc6f5269ab2e8cfa28bc656be92c6ecefbb5aa33",
+            "csid": 6,
+            "dtsMs": 0,
+            "kind": 9,
+            "stream": 1,
+            "wireBytes": 991
+          }
+        ],
+        "mode": "stale",
+        "output": [
+          "body|9|0|1c4c486bc66587b44f1fcb50386bff6570ba6a55886dfaaac9a6c72a6fa3f9d9|291",
+          "body|8|0|b87ef5e5c6381c5771082618d72e6d4fe15524517578922112b7dbb3226badb3|307",
+          "witness|1|1|0|32000",
+          "body|9|0|98bd2c45769b7ff8b455d9dabc6f5269ab2e8cfa28bc656be92c6ecefbb5aa33|1298",
+          "game-classic-stale-before-next-ok"
+        ],
+        "peerObservedClose": true,
+        "tlsVersion": "TLSv1.3"
+      }
+    ],
+    "scope": "actual own-game raw-witness literal-local classic verified TLS1.3, exact supplied opaque body/ACK, reciprocal close, cancel before media and stale-prefix cancel; no content correspondence/codec/Steam/account/external broadcast"
+  },
+  "compiler_sha256": "da1e03b7ec26f5a51114ba8cb23aaad987791f16a361fcdc2c4cd2a0422f9f9b",
+  "installedGenerations": [
+    {
+      "commit": "4760dfd57ed0ef9cf6864b5fcb63c3fe3f907160",
+      "generation": "20925b5f2c6ad7aa9dd2ef781037c22c235a782e425ab1e96b442e4043749c4b",
+      "tree": "d4b8c9b6985573065d7e18fdf5538533696f2029"
+    },
+    {
+      "commit": "29d35989d37a739c61eef687874e1cda41762fd8",
+      "generation": "4d79d0d64500be199a54e72ae3fb6a71ab106a078cab06695f2dc032ab09a47a",
+      "tree": "d170c61ba410aaaae267bae5e4a03eb1aca89f74"
+    },
+    {
+      "commit": "3e80a9b53e60cf8a69da125154f733bb8a2046e4",
+      "generation": "779078c60bf6106084eaed37d504d911cde8e91f2ee2df8f8a78e88a904371ae",
+      "tree": "ea5c4480dbe3a5ecebe32cddb1fb05c72035034c"
+    },
+    {
+      "commit": "773cb30ac82968053c8108b3193bffce6f522b84",
+      "generation": "be6779fd758a5cae20b10ac1bf16be76f93ef8eefc5ef94dae52e2e3c49a4729",
+      "tree": "72bd2e48c1b635ea05495c81d2d1c179a5a4d806"
+    },
+    {
+      "commit": "355ef18753aa647e4a623146bc1db74b7fb8802c",
+      "generation": "c916ae20e999c2b24976a78a834281eb2fd34700e5bb053208c477f5354e3c9d",
+      "tree": "aecbab9affdde004b2266aa032bfc6ebe71f79ad"
+    },
+    {
+      "commit": "b3b4f28b829d564a77568e544a56da150c6a84ca",
+      "generation": "ec996efa2ace7221867aa564d38db57c0738969f77e9af427e6dfb99278d8048",
+      "tree": "89d9866166ea49030f4e8ae9a0909e564d73a70c"
+    },
+    {
+      "commit": "e5fda831df8bcdfb8f518cdf58fb2223ad042fce",
+      "generation": "f277c377680d3021395dd87cd313d0e9556ebfdc5920091d9980950a08d2012e",
+      "tree": "1a909979837d2c9de88f30d655c4e4b7edc52693"
+    }
+  ],
+  "installedReadset": {
+    "Av": "fdf10c68d57ec3084729a000adee8f498459e7a17bfbc91f075da42a1b54361c",
+    "GameRecording": "d98fc4f18b54aa56f0c8575d0d2f125508f9800a90dfa1bb40dbb2082c2b5ce3",
+    "Secure": "84dad8604487f9f70b1cfa7f0b04cc29ce3abe4d0a3ccb02178f2d888287c2ce",
+    "Streaming": "84035b35ea95a93bdc377cc792ae086cd3627c84a0f0d8f09d570c10e661b1ad"
+  },
+  "records": [
+    {
+      "exit": 0,
+      "name": "locked",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "43bf735cee2ee37792acc5fb1c079458033a1beb439befb7b109a4032aef95e6"
+    },
+    {
+      "exit": 0,
+      "name": "strict",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "10d98b573fc76f42d442691aab744de1593e148b1a8ea064e7743ff6cc4ee8d9"
+    },
+    {
+      "exit": 0,
+      "name": "build",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "d75776ad2846a1f3aeb8fea617cc5ddd6aa911954f3d6784e46d8c0e7081e9ef"
+    },
+    {
+      "exit": 0,
+      "name": "classic-native",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "b8771345527fdc48e8338d743dbd6314b955896d670228d61ec7e486617a665d"
+    }
+  ],
+  "scope": "independent native own-game raw witness + caller supplied opaque AVC/AAC body, exact64ms source clock and clip token Ack after real peer ACK, literal verified localhost TLS1.3 clean close, cancel before media and stale prefix, no content correspondence/codec/Steam/external",
+  "source": {
+    "GameRecordingReadset.json": "d98fc4f18b54aa56f0c8575d0d2f125508f9800a90dfa1bb40dbb2082c2b5ce3",
+    "VerifyGameClassicSecure.py": "485da1d6b90d0068dd50955460338639c735cc18a6f8ec9fa670778a830afd65",
+    "blackengine-module.toml": "ace1da58116284a0a49788b092116836c8875ce73b698b1ba25a6e4b574ed5d2",
+    "game-lock.receipt.toml": "1cbff37f636cd09a98e46786d9fced81a121dea1d4662f1c4dc948686b15b2ba",
+    "secure-lock.receipt.toml": "6ec1dd0f9b17c0b322a2fd384cb795f083c99cd53f8aab667e80e39799ffd3ec",
+    "src/AvcFramingFixture.wang": "27d801b35506e8f7551c81ed20d336570eef552144612faee1ddf97539a404cd",
+    "src/Main.wang": "55da1ac240cd2559b383590319f5f706929dce689bd54907c6421785096ba562",
+    "wang-toolchain.toml": "393ee1301547e9c5fb952f9daa9531eef91db7ae57c2796e5238b7bf45282af3",
+    "wang.lock": "8ec83986ee251e4b49b017259e4a551b1a5f884d9538f8762c01d411fdfa02af",
+    "wang.toml": "5eef4a09cdac9d8d81a2f6b0e1820f946cfef981f690e0124802d4719a811b25",
+    "wang.toml.final": "5eef4a09cdac9d8d81a2f6b0e1820f946cfef981f690e0124802d4719a811b25",
+    "wang.toml.game-seed": "e999f6823471253ab1240f10910b1d5ba168a1d6cd42c15a66523ddbf41c7900",
+    "wang.toml.secure-seed": "f762b590f59d60bb81909665c600a35d85bd93a6fc17de394c99ed82c33d6bc2"
+  },
+  "strict": {
+    "diagnostics": [],
+    "format": "wang-check/1",
+    "functions": 1110,
+    "modules": 49,
+    "ok": true,
+    "ownership": "strict"
+  }
+}
