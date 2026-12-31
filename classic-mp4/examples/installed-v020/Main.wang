@@ -1,0 +1,41 @@
+import GameRecording;
+import FileSystem;
+import ClassicMp4;
+import "Mp4TrimFixture.wang" as SameSource;
+fn Make(frames:int32,tail:int32,badFinal:bool)->GameRecording.Recorder{
+    const duration=(frames as int64)*1600;const audioCount=((duration+(tail as int64))/1024) as int32;
+    const r=GameRecording.Create(frames,2304,audioCount,4096,false,400000);
+    Assert(r.Ready&&r.Arm(21,22,1300000,GameRecording.HudFeed,"InstalledTrimGame"));
+    for i in 0..frames{
+        const t=(i as int64)*1600*1000000/48000;const n=((i as int64)+1)*1600*1000000/48000;
+        const v=r.SubmitVideo(21,22,(i as int64)+1,t,t,n-t,32,18,128,Bytes.New(2304));Assert(v.Ok&&!v.DroppedOldest);
+    }
+    for i in 0..audioCount{
+        const first=(i as int64)*1024;const t=first*1000000/48000;var n:int32=1024;
+        if(i==audioCount-1){n=1024-tail;if(badFinal){n+=1;}}
+        const a=r.SubmitAudio(GameRecording.GameAudio,21,22,(i as int64)+1,t,first,n,1,Bytes.New(n*4));Assert(a.Ok&&!a.DroppedOldest);
+    }
+    return r;
+}
+fn Config(leaf:string,cap:int32)->ClassicMp4.Config{return new ClassicMp4.Config{SessionGeneration:21,SourceGeneration:22,SourceId:"InstalledTrimGame",EpochCaptureUs:1300000,FeedKind:GameRecording.HudFeed,Label:"installed-trim",
+    Width:32,Height:18,VideoDeltaTicks:1600,AudioChannels:1,MaxWitnessBytes:400000,MaxOutputBytes:cap,MediaLeaf:leaf};}
+fn Trim(priming:int32,tail:int32)->ClassicMp4.TrimDeclaration{return new ClassicMp4.TrimDeclaration{PrimingSamples:priming,TailSamples:tail};}
+fn ClipOf(r:GameRecording.Recorder,frames:int32)->GameRecording.Clip{return r.Snapshot(21,0,(frames as int64)*1600*1000000/48000,100,400000,"installed-trim");}
+fn Fresh(c:GameRecording.Clip)->bool{return c.Ok&&c.Remaining()==c.Count&&c.Backpressure(1)&&c.Peek().Token==1;}
+fn Call(r:GameRecording.Recorder,c:GameRecording.Clip,video:[bytes],adts:bytes,leaf:string,cap:int32,trim:ClassicMp4.TrimDeclaration)->ClassicMp4.PublishReceipt{
+    return ClassicMp4.PublishTrimmedNew(r,c,Config(leaf,cap),SameSource.Config(),video,Crypto.HexDecodeBytes("1188"),adts,trim);
+}
+@Test fn InstalledOneSecondHudTrimmedWitness(){
+    const r=Make(30,128,false);const c=ClipOf(r,30);Assert(Fresh(c)&&c.Count==77&&c.ByteCount==261120&&c.EndUs==1000000);
+    const last=c.ReadAt(76);Assert(last.Ok&&last.Track==GameRecording.GameAudio&&last.Sequence==47&&last.FirstFrame==47104&&last.AudioFrames==896&&last.Data.Len()==3584&&last.PtsUs==981333&&last.DurationUs==18667);
+    AssertEq(c.ReadAt(0).Track,GameRecording.Video);AssertEq(c.ReadAt(1).Track,GameRecording.GameAudio);
+    Assert(!FileSystem.exists("installed-trim30.mp4"));
+    const good=Call(r,c,SameSource.Video30(),SameSource.Adts30(),"installed-trim30.mp4",3281,Trim(1024,128));
+    Assert(good.Ok&&good.MediaCreated&&good.AcknowledgedPackets==77&&good.MediaBytes==3281&&good.VideoSamples==30&&good.AudioSamples==48&&good.DurationTicks==48000&&good.WitnessDurationUs==1000000&&c.Remaining()==0&&!c.Ack(77));
+    AssertEq(good.MediaSha256,"de678c0769cbe44a70cffb47e4b9fe388624f7ec476557156e82406e7c126d56");
+    AssertEq(Crypto.Sha256Hex(Crypto.HexEncode(FileSystem.read_byte_buf("installed-trim30.mp4"))),good.MediaSha256);
+    const fresh=ClipOf(r,30);Assert(Fresh(fresh));const refused=Call(r,fresh,SameSource.Video30(),SameSource.Adts30(),"installed-trim30.mp4",3281,Trim(1024,128));
+    Assert(!refused.Ok&&!refused.MediaCreated&&refused.AcknowledgedPackets==0&&refused.Error.StartsWith("OutputRefused:")&&Fresh(fresh));
+    AssertEq(Crypto.Sha256Hex(Crypto.HexEncode(FileSystem.read_byte_buf("installed-trim30.mp4"))),good.MediaSha256);
+}
+fn main(){Io.Println("classic-mp4-v020-exact-tag-installed-ok");}
