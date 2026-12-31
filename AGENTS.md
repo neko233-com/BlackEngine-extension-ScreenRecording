@@ -28,3 +28,9 @@ Use Clip.InspectAt for metadata-only inspection and planning; do not call
 ReadAt merely to get frame dimensions or payload byte count. Inspection
 never grants sink token, source permission or payload integrity evidence.
 Preserve old snapshot/copy/cursor/cancellation semantics.
+
+
+Explicit Clip.Cancel releases only Clip-owned backing references; historical
+Count/ByteCount and existing detached packets stay valid as metadata/copies.
+Consumed but open clips preserve indexed reads. Current owned lengths are
+not RSS, allocator cache or a measured physical memory release. Serial owner.

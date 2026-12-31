@@ -75,3 +75,14 @@ or live source authorization. Official Mac ARM64 Wang 1.1.0 strict105/3/0 and ne
 Source/WBC/native passed (9 actual). Prior tests not rerun; exact hashes
 and scope in README. Original manifest and historical sidecar retained;
 no installed-consumer or other-target claim.
+
+
+## Clip backing release (scoped actual)
+Cancel when finished with a detached clip to release its owned backing
+references. Current OwnedPayloadBytes/OwnedHeaderCells differ from historical
+Count/ByteCount; no RSS or allocator reclamation claim. Consumed but open
+clips retain indexed data. Previously detached packet copies remain valid;
+new reads/inspection/ack refuse after cancel. Official Wang 1.1.0 Linux x64 Dot cloud native (not Kiri) strict106/3/0,
+three new cases each Source/WBC/native passed (9 actual), exact hashes
+and scope in README. Prior tests not rerun, no physical/RSS/allocator or
+installed-consumer/other-target claim.

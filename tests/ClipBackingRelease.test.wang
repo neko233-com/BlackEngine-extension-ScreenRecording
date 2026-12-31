@@ -1,0 +1,56 @@
+import "../src/ScreenRecording.wang" as Recording;
+
+@Test
+fn CancelReleasesOwnedBackingAndPreservesDetachedPackets(){
+    const record=Recording.Create(2,16,1,8,false,40);
+    Assert(record.Ready&&record.Arm(1,7,100,Recording.HudFeed,"Game/Cancel"));
+    const payload=Bytes.New(16);payload[0]=31;payload[15]=49;
+    Assert(record.SubmitVideo(1,7,1,10,10,10,2,2,8,payload).Ok);
+    Assert(record.SubmitAudio(Recording.GameAudio,1,7,1,11,0,1,2,Bytes.New(8)).Ok);
+    const clip=record.Snapshot(1,0,20,2,24,"cancel");
+    Assert(clip.Ok&&clip.Count==2&&clip.ByteCount==24);
+    AssertEq(clip.OwnedPayloadBytes(),24);AssertEq(clip.OwnedHeaderCells(),28);
+    const detached=clip.ReadAt(1);const meta=clip.InspectAt(1);
+    Assert(detached.Ok&&meta.Ok&&detached.Track==Recording.Video);
+    AssertEq(detached.Data[0] as int32,31);AssertEq(detached.Data[15] as int32,49);
+    AssertEq(clip.Peek().Token,1);Assert(clip.Backpressure(1));
+    clip.Cancel();
+    AssertEq(clip.OwnedPayloadBytes(),0);AssertEq(clip.OwnedHeaderCells(),0);
+    AssertEq(clip.Count,2);AssertEq(clip.ByteCount,24);AssertEq(clip.Remaining(),0);
+    Assert(!clip.Peek().Ok&&!clip.ReadAt(1).Ok&&!clip.InspectAt(1).Ok);
+    Assert(!clip.Backpressure(1)&&!clip.Ack(1));
+    AssertEq(detached.Data[0] as int32,31);AssertEq(detached.Data[15] as int32,49);
+    Assert(meta.Ok&&meta.DataBytes==16&&meta.SourceGeneration==7);
+    clip.Cancel();AssertEq(clip.OwnedPayloadBytes(),0);AssertEq(clip.OwnedHeaderCells(),0);
+    // Clip's cancellation never modifies the independent Recorder backing.
+    const fresh=record.Snapshot(1,0,20,2,24,"fresh");
+    Assert(fresh.Ok&&fresh.OwnedPayloadBytes()==24&&fresh.ReadAt(1).Data[0]==31);
+    fresh.Cancel();
+}
+
+@Test
+fn ConsumedClipKeepsIndexedDataUntilExplicitCancellation(){
+    const record=Recording.Create(1,16,1,4,false,20);
+    Assert(record.Ready&&record.Arm(1,1,0,Recording.CleanFeed,"Game/Consumed"));
+    const payload=Bytes.New(16);payload[0]=73;
+    Assert(record.SubmitVideo(1,1,1,0,0,1,2,2,8,payload).Ok);
+    const clip=record.Snapshot(1,0,1,1,16,"consumed");
+    Assert(clip.Ok);const packet=clip.Peek();Assert(packet.Ok&&clip.Ack(packet.Token));
+    AssertEq(clip.Remaining(),0);AssertEq(clip.OwnedPayloadBytes(),16);AssertEq(clip.OwnedHeaderCells(),14);
+    Assert(clip.InspectAt(0).Ok&&clip.ReadAt(0).Data[0]==73);
+    clip.Cancel();AssertEq(clip.OwnedPayloadBytes(),0);AssertEq(clip.OwnedHeaderCells(),0);
+    AssertEq(clip.Count,1);AssertEq(clip.ByteCount,16);AssertEq(packet.Data[0] as int32,73);
+    Assert(!clip.ReadAt(0).Ok&&!clip.InspectAt(0).Ok);
+}
+
+@Test
+fn InvalidClipCancelIsAlreadyEmptyAndIdempotent(){
+    const record=Recording.Create(1,16,1,4,false,20);
+    Assert(record.Ready&&record.Arm(1,1,0,Recording.CleanFeed,"Game/Empty"));
+    const empty=record.Snapshot(1,0,1,1,16,"empty");
+    Assert(!empty.Ok&&empty.Error=="Empty");AssertEq(empty.OwnedPayloadBytes(),0);AssertEq(empty.OwnedHeaderCells(),0);
+    empty.Cancel();empty.Cancel();
+    AssertEq(empty.OwnedPayloadBytes(),0);AssertEq(empty.OwnedHeaderCells(),0);
+    AssertEq(empty.Count,0);AssertEq(empty.ByteCount,0);
+    AssertEq(empty.Error,"Empty");Assert(!empty.ReadAt(0).Ok&&!empty.InspectAt(0).Ok&&!empty.Ack(1));
+}

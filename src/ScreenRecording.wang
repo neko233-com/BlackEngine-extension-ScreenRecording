@@ -119,7 +119,20 @@ pub class Clip {
         if(!self.Backpressure(token)){return false;}
         self.Cursor+=1;return true;
     }
-    pub fn Cancel(){self.Closed=true;}
+    // Current owned backing lengths, distinct from historical Count/ByteCount.
+    // These are logical owned buffer lengths, not process/allocator RSS.
+    pub fn OwnedPayloadBytes()->int32{return self.Storage.Len() as int32;}
+    pub fn OwnedHeaderCells()->int32{return self.Headers.Len() as int32;}
+    pub fn Cancel(){
+        if(self.Closed){return;}
+        const emptyStorage=Bytes.New(0);
+        const emptyHeaders:List<int64> = List.New();
+        // Any already detached Packet owns its copy; only Clip's references
+        // are released. The historical Count/ByteCount remain unchanged.
+        self.Closed=true;
+        self.Storage=emptyStorage;
+        self.Headers=emptyHeaders;
+    }
 }
 fn BadClip(error:string)->Clip{
     return new Clip{Ok:false,Error:error,SessionGeneration:0,SourceGeneration:0,SourceId:"",EpochCaptureUs:0,FeedKind:0,Label:"",StartUs:0,EndUs:0,
