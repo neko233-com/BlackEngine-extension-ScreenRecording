@@ -1,0 +1,21 @@
+import GameRecording;
+import ClassicMp4;
+import FileSystem;
+import "AvcFramingFixture.wang" as H264;
+import "Mp4ClassicFixture.wang" as Audio;
+fn Config()->ClassicMp4.Config{return new ClassicMp4.Config{SessionGeneration:11,SourceGeneration:12,SourceId:"InstalledGame",EpochCaptureUs:5000,FeedKind:GameRecording.HudFeed,Label:"installed",Width:32,Height:18,VideoDeltaTicks:2560,AudioChannels:1,MaxWitnessBytes:25088,MaxOutputBytes:2414,MediaLeaf:"installed-classic.mp4"};}
+@Test fn ExactInstalledLocalWitnessMp4(){
+    const r=GameRecording.Create(2,2304,5,4096,false,25088);Assert(r.Ready&&r.Arm(11,12,5000,GameRecording.HudFeed,"InstalledGame"));
+    for i in 0..2{const t=(i as int64)*2560*1000000/48000;const e=((i as int64)+1)*2560*1000000/48000;Assert(r.SubmitVideo(11,12,(i as int64)+1,t,t,e-t,32,18,128,Bytes.New(2304)).Ok);}
+    for i in 0..5{const x=(i as int64)*1024;Assert(r.SubmitAudio(GameRecording.GameAudio,11,12,(i as int64)+1,x*1000000/48000,x,1024,1,Bytes.New(4096)).Ok);}
+    const clip=r.Snapshot(11,0,106666,7,25088,"installed");
+    Assert(clip.Ok&&clip.Count==7&&clip.Remaining()==7&&clip.Backpressure(1)&&!FileSystem.exists("installed-classic.mp4"));
+    const res=ClassicMp4.PublishNew(r,clip,Config(),H264.Config(),[H264.Frame0(),H264.Frame2()],Crypto.HexDecodeBytes("1188"),Audio.SilentMono());
+    Assert(res.Ok&&res.MediaCreated&&res.AcknowledgedPackets==7&&res.MediaBytes==2414&&res.DurationTicks==5120&&res.WitnessDurationUs==106666&&clip.Remaining()==0&&!clip.Ack(7));
+    AssertEq(res.MediaSha256,"7e0873a68f30ef3a1fe4da7d6cffad3591eedfee797993a8997c031db940a844");
+    AssertEq(Crypto.Sha256Hex(Crypto.HexEncode(FileSystem.read_byte_buf("installed-classic.mp4"))),res.MediaSha256);
+    const fresh=r.Snapshot(11,0,106666,7,25088,"installed");
+    const refuse=ClassicMp4.PublishNew(r,fresh,Config(),H264.Config(),[H264.Frame0(),H264.Frame2()],Crypto.HexDecodeBytes("1188"),Audio.SilentMono());
+    Assert(!refuse.Ok&&!refuse.MediaCreated&&refuse.AcknowledgedPackets==0&&fresh.Remaining()==7&&fresh.Backpressure(1));AssertEq(Crypto.Sha256Hex(Crypto.HexEncode(FileSystem.read_byte_buf("installed-classic.mp4"))),res.MediaSha256);
+}
+fn main(){Io.Println("classic-mp4-exact-tag-installed-ok");}

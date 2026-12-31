@@ -1,0 +1,8 @@
+version = 3
+
+[[packages]]
+name = "GameRecording"
+git = "https://github.com/neko233-com/BlackEngine-extension-ScreenRecording"
+selector = "tag"
+tag = "v0.2.0"
+commit = "29d35989d37a739c61eef687874e1cda41762fd8"

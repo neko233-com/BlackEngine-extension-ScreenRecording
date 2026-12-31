@@ -1,0 +1,6 @@
+[package]
+name = "game-classic-mp4-exact-tag-consumer"
+version = "0.1.0"
+entry = "Main.wang"
+[dependencies]
+GameRecording = { git = "https://github.com/neko233-com/BlackEngine-extension-ScreenRecording", tag = "v0.2.0" }

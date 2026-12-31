@@ -1,0 +1,112 @@
+{
+  "acquisition": {
+    "component-install.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "component-install.out": "5acee2a516c70206b93a5b858b6b9bf5999ddfa5fab3fd2d78d7d768ffdbbf19",
+    "game-install.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "game-install.out": "f8347fe5e6eef0bfe73c7b76532d254665b0af37c2de6130f2a2dfaf3ea2497c",
+    "initial-install.err": "5de57fcd91ef407b217183246ca84518c12b9993db17a2ce389018b8d533fbd9",
+    "initial-install.out": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "initialError": "combined direct same-origin conflicting ClassicMp4 pins; no lock/direct seeds; approved staged canonical exact GameRecording first then restored final manifest/ClassicMp4 official named install",
+  "initialRaw": {
+    "locked.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "locked.out": "5acee2a516c70206b93a5b858b6b9bf5999ddfa5fab3fd2d78d7d768ffdbbf19",
+    "marker.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "marker.out": "60c0f8a400714be1730436d46c8a32adead6f082ece68121dea99c420cd948b5",
+    "source.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "source.out": "f5691646a064d7f1cebdcb89cea57f936f5ddbe697554333c8cab27a816c83d4",
+    "strict.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "strict.out": "5057d4ef5aeeb8d4c97890b060361126a02bfc6b032b47d56e448d3adc7be175"
+  },
+  "installedGenerations": [
+    {
+      "commit": "29d35989d37a739c61eef687874e1cda41762fd8",
+      "generation": "4d79d0d64500be199a54e72ae3fb6a71ab106a078cab06695f2dc032ab09a47a",
+      "tree": "d170c61ba410aaaae267bae5e4a03eb1aca89f74"
+    },
+    {
+      "commit": "86b5a8c6a21f07311cf01b2c6931386cd70cdb9c",
+      "generation": "82d0b0ba30c69c5af4e991348b1b51f520eb319b059d301c31320660ec743343",
+      "tree": "84f503701bac875d7d4fc84a8da1af83e697e901"
+    },
+    {
+      "commit": "773cb30ac82968053c8108b3193bffce6f522b84",
+      "generation": "be6779fd758a5cae20b10ac1bf16be76f93ef8eefc5ef94dae52e2e3c49a4729",
+      "tree": "72bd2e48c1b635ea05495c81d2d1c179a5a4d806"
+    },
+    {
+      "commit": "6b6c6fca881486e239e8a3d484c8da709f158e85",
+      "generation": "c9adbe217e04877944f1595ccdb5b758fa2a42cc7cd206038c004cbc2078d08f",
+      "tree": "5c4f3fd31a0c476b4b271eefc453824b99461968"
+    },
+    {
+      "commit": "e5fda831df8bcdfb8f518cdf58fb2223ad042fce",
+      "generation": "f277c377680d3021395dd87cd313d0e9556ebfdc5920091d9980950a08d2012e",
+      "tree": "1a909979837d2c9de88f30d655c4e4b7edc52693"
+    }
+  ],
+  "outputs": [
+    {
+      "bytes": 2414,
+      "mode": "source",
+      "sha256": "7e0873a68f30ef3a1fe4da7d6cffad3591eedfee797993a8997c031db940a844"
+    },
+    {
+      "bytes": 2414,
+      "mode": "wbc",
+      "sha256": "7e0873a68f30ef3a1fe4da7d6cffad3591eedfee797993a8997c031db940a844"
+    },
+    {
+      "bytes": 2414,
+      "mode": "native",
+      "sha256": "7e0873a68f30ef3a1fe4da7d6cffad3591eedfee797993a8997c031db940a844"
+    }
+  ],
+  "records": [
+    {
+      "exit": 0,
+      "name": "source",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "6309109a131013d6af166750f88ee61d6f53d9d079c4d7795e15f01eb78574f3"
+    },
+    {
+      "exit": 0,
+      "name": "wbc",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "bf8ad451e56d0c35b280e5d202a069bbafbaa66f2ec2d727e9ceeced91a3a837"
+    },
+    {
+      "exit": 0,
+      "name": "native",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "4f60215a52f45cdb831752f92dad7dce2e7b42b34837cb970ca44d94bfded8fc"
+    }
+  ],
+  "scope": "Independent immutable classic-mp4 v0.1.0 HUD witness/raw metadata only, actual single local new-only MP4 2414B exact each mode and existing Clip ACK after successful file, fresh no-clobber refusal unchanged; no content correspondence, codec/device/external/Steam; prior package3\u00d73 not repeated",
+  "source": {
+    "AvcFramingFixture.wang": "27d801b35506e8f7551c81ed20d336570eef552144612faee1ddf97539a404cd",
+    "ComponentReadset.json": "597742335a6377065a998890b306028a74975c3fa7ca4fcebcc806e9862764cc",
+    "Main.wang": "4841fa9fa5a13a06a7714f967492503197a80bfd960ebc90ad5d1428662af739",
+    "Mp4ClassicFixture.wang": "63342021e40c243723bb229943fe17caabbee5d17f6d1d9b7532265cd9b9593e",
+    "SeedAuthority.json": "ec9011cfacc83022555d9e2d864d7aab65c591b1c325b03a71f24e4f6188b131",
+    "blackengine-module.toml": "ace1da58116284a0a49788b092116836c8875ce73b698b1ba25a6e4b574ed5d2",
+    "game-lock.receipt.toml": "1cbff37f636cd09a98e46786d9fced81a121dea1d4662f1c4dc948686b15b2ba",
+    "wang-toolchain.toml": "393ee1301547e9c5fb952f9daa9531eef91db7ae57c2796e5238b7bf45282af3",
+    "wang.lock": "dd561465405c6da527e107f32cbd134f5ee7aeb87326bcc53ef2b990ea78e865",
+    "wang.toml": "c841f1bbd6edc7ceecd81f6dbddf03209065a5828cbfb4868a9095cb076f36f6",
+    "wang.toml.game-seed": "740d3cbab7a60bfb2f5a1e8b72e7e25d7e45adf1df58831b46e81c1baf070910"
+  },
+  "strict": {
+    "diagnostics": [],
+    "format": "wang-check/1",
+    "functions": 727,
+    "modules": 36,
+    "ok": true,
+    "ownership": "strict"
+  },
+  "totals": {
+    "native": 1,
+    "source": 1,
+    "wbc": 1
+  }
+}
